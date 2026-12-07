@@ -53,9 +53,7 @@ const PostPage = () => {
   const articleRef = useRef(null)
   const abortControllerRef = useRef(null)
 
-  // ------------------------------------------------------------
   // Reading time
-  // ------------------------------------------------------------
   const readingTime = useMemo(() => {
     if (!post?.content) return 1
 
@@ -73,9 +71,7 @@ const PostPage = () => {
     )
   }, [post?.content])
 
-  // ------------------------------------------------------------
   // Reading progress
-  // ------------------------------------------------------------
   useEffect(() => {
     const handleScroll = () => {
       if (!articleRef.current) return
@@ -113,9 +109,7 @@ const PostPage = () => {
     }
   }, [])
 
-  // ------------------------------------------------------------
   // Cleanup request on unmount
-  // ------------------------------------------------------------
   useEffect(() => {
     return () => {
       if (abortControllerRef.current) {
@@ -124,9 +118,7 @@ const PostPage = () => {
     }
   }, [])
 
-  // ------------------------------------------------------------
   // Close share menu outside click / Escape
-  // ------------------------------------------------------------
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (
@@ -166,9 +158,7 @@ const PostPage = () => {
     }
   }, [])
 
-  // ------------------------------------------------------------
   // Fetch post
-  // ------------------------------------------------------------
   const fetchPost = useCallback(async () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort()
@@ -245,9 +235,7 @@ const PostPage = () => {
     }
   }, [slug])
 
-  // ------------------------------------------------------------
   // Fetch + prefetch related posts
-  // ------------------------------------------------------------
   useEffect(() => {
     fetchPost()
 
@@ -261,7 +249,6 @@ const PostPage = () => {
           3
         )
       } catch {
-        // Silent prefetch failure
       }
     }
 
@@ -273,18 +260,14 @@ const PostPage = () => {
     post?.category_slug
   ])
 
-  // ------------------------------------------------------------
-  // Prism syntax highlighting
-  // ------------------------------------------------------------
+  // Prism syntax
   useEffect(() => {
     if (post?.content) {
       Prism.highlightAll()
     }
   }, [post?.content])
 
-  // ------------------------------------------------------------
   // Date formatter
-  // ------------------------------------------------------------
   const formatDate = useCallback(
     (dateString) => {
       return new Date(
@@ -301,18 +284,7 @@ const PostPage = () => {
     []
   )
 
-  // ------------------------------------------------------------
   // Social share URLs
-  //
-  // IMPORTANT:
-  // WhatsApp gets a beautiful text message containing:
-  // - article title
-  // - article description
-  // - article URL
-  //
-  // The featured image preview itself comes from the
-  // SSR-generated Open Graph metadata for that URL.
-  // ------------------------------------------------------------
   const shareUrls = useMemo(() => {
     if (!post) return {}
 
@@ -388,15 +360,7 @@ const PostPage = () => {
               : ''
           }\n\n${shareUrl}`
 
-    // ----------------------------------------------------------
     // WhatsApp
-    //
-    // The URL is intentionally at the bottom.
-    //
-    // WhatsApp uses this URL to fetch the article's SSR
-    // Open Graph metadata and generate the featured image
-    // preview.
-    // ----------------------------------------------------------
     const whatsappText =
       `${articleTitle}\n\n` +
       `${cleanDescription}\n\n` +
@@ -443,9 +407,7 @@ const PostPage = () => {
     }
   }, [post])
 
-  // ------------------------------------------------------------
   // Share handler
-  // ------------------------------------------------------------
   const sharePost = useCallback(
     (platform) => {
       if (
@@ -455,9 +417,7 @@ const PostPage = () => {
         return
       }
 
-      // --------------------------------------------------------
       // Copy link
-      // --------------------------------------------------------
       if (platform === 'copy') {
         if (
           navigator.clipboard &&
@@ -525,9 +485,7 @@ const PostPage = () => {
         return
       }
 
-      // --------------------------------------------------------
       // Native device sharing
-      // --------------------------------------------------------
       if (
         platform === 'native' &&
         navigator.share
@@ -558,14 +516,7 @@ const PostPage = () => {
 
       if (!url) return
 
-      // --------------------------------------------------------
       // WhatsApp
-      //
-      // Use direct navigation instead of window.open().
-      // This is more reliable on Android/iOS because the
-      // operating system can hand the WhatsApp URL directly
-      // to the installed WhatsApp app.
-      // --------------------------------------------------------
       if (platform === 'whatsapp') {
         setShowShareMenu(false)
 
@@ -574,9 +525,7 @@ const PostPage = () => {
         return
       }
 
-      // --------------------------------------------------------
       // Other social networks
-      // --------------------------------------------------------
       window.open(
         url,
         '_blank',
@@ -588,9 +537,7 @@ const PostPage = () => {
     [post, shareUrls]
   )
 
-  // ------------------------------------------------------------
   // Featured image
-  // ------------------------------------------------------------
   const imageUrl = useMemo(() => {
     if (!post?.featured_image) {
       return `${SITE_URL}/og-image.png`
@@ -613,9 +560,7 @@ const PostPage = () => {
     )
   }, [post?.featured_image])
 
-  // ------------------------------------------------------------
   // Loading skeleton
-  // ------------------------------------------------------------
   if (loading) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -655,9 +600,7 @@ const PostPage = () => {
     )
   }
 
-  // ------------------------------------------------------------
   // Error / not found
-  // ------------------------------------------------------------
   if (error || !post) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -700,9 +643,7 @@ const PostPage = () => {
 
   return (
     <>
-      {/* ========================================================
-          SEO / SOCIAL METADATA
-      ======================================================== */}
+      {/* SEO / SOCIAL METADATA */}
       <Helmet>
 
         <title>
@@ -752,9 +693,7 @@ const PostPage = () => {
           title="Structured Content for AI Training"
         />
 
-        {/* ====================================================
-            Open Graph
-        ==================================================== */}
+        {/* Open Graph */}
         <meta
           property="og:type"
           content="article"
@@ -856,9 +795,7 @@ const PostPage = () => {
           )
         )}
 
-        {/* ====================================================
-            Twitter
-        ==================================================== */}
+        {/* Twitter */}
         <meta
           name="twitter:card"
           content="summary_large_image"
@@ -925,9 +862,7 @@ const PostPage = () => {
           href={`${SITE_URL}/post/${post.slug}`}
         />
 
-        {/* ====================================================
-            Article Schema
-        ==================================================== */}
+        {/* Article Schema */}
         <script type="application/ld+json">
           {JSON.stringify({
             '@context':
@@ -1012,9 +947,7 @@ const PostPage = () => {
           })}
         </script>
 
-        {/* ====================================================
-            Breadcrumb Schema
-        ==================================================== */}
+        {/* Breadcrumb Schema */}
         <script type="application/ld+json">
           {JSON.stringify({
             '@context':
@@ -1066,9 +999,7 @@ const PostPage = () => {
 
       </Helmet>
 
-      {/* ========================================================
-          Reading Progress
-      ======================================================== */}
+      {/* Reading Progress */}
       <div className="fixed top-0 left-0 w-full h-1 bg-gray-200 z-50">
         <div
           className="h-full bg-primary-600 transition-all duration-150"
@@ -1079,9 +1010,7 @@ const PostPage = () => {
         />
       </div>
 
-      {/* ========================================================
-          Article
-      ======================================================== */}
+      {/* Article */}
       <div
         className="container mx-auto px-4 py-8"
         ref={articleRef}
@@ -1142,9 +1071,7 @@ const PostPage = () => {
             </ol>
           </nav>
 
-          {/* ==================================================
-              Post Header
-          ================================================== */}
+          {/* Post Header */}
           <header className="mb-8">
 
             {post.category_name && (
@@ -1216,9 +1143,7 @@ const PostPage = () => {
                 </div>
               )}
 
-              {/* ==================================================
-                  Share
-              ================================================== */}
+              {/* Share */}
               <div
                 className="relative ml-auto"
                 ref={shareMenuRef}
@@ -1365,9 +1290,7 @@ const PostPage = () => {
               </div>
             </div>
 
-            {/* ==================================================
-                Tags
-            ================================================== */}
+            {/* Tags */}
             {post.tags &&
               post.tags.length > 0 &&
               post.tags.some(

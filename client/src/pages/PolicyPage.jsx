@@ -499,7 +499,7 @@ function renderContent(content) {
         return (
           <p key={i} className="text-gray-700 leading-relaxed mb-4">
             {block.body}{" "}
-            <a 
+            <a
               href={`mailto:${block.email}`}
               className="text-blue-600 hover:text-blue-700 underline font-medium"
             >
@@ -585,11 +585,7 @@ function renderSections(sections) {
 const PolicyPage = () => {
   const { type: paramType } = useParams();
   const location = window.location;
-  
-  // Handle both /privacy and /policy/privacy routes
   const type = paramType || location.pathname.split('/').pop();
-
-  // Only allow valid policy slugs
   const validSlugs = ["privacy", "terms", "cookie"];
   if (!validSlugs.includes(type)) {
     return <Navigate to="/privacy" replace />;

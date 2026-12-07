@@ -66,10 +66,7 @@ export default async (request, context) => {
 
       html = html.replace('</head>', `${homeMeta}</head>`);
 
-      // Generate SSR content 
       const ssrContent = generateSSRContent(posts, categories);
-
-      // Inject SSR content into the root div
       html = html.replace(
         '<div id="root"></div>',
         `<div id="root">${ssrContent}</div>
@@ -107,7 +104,6 @@ export default async (request, context) => {
 };
 
 function generateSSRContent(posts, categories) {
-  // HomePage.jsx structure
   return `
     <div class="container mx-auto px-4 py-8">
       <!-- Header Ad -->
@@ -201,7 +197,7 @@ function escapeHtml(text = "") {
     .replace(/'/g, "&#039;");
 }
 
-// card image was being shipped unoptimized.
+// card image optimized
 function optimizeImage(url, width) {
   if (!url || !url.includes('res.cloudinary.com') || !url.includes('/upload/')) {
     return url;

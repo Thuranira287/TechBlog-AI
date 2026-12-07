@@ -8,33 +8,33 @@ import { purgeSsrCache } from '../services/automation/cache-purge.js';
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
-// ====== PUBLIC ROUTES ======
-// GET all active jobs
+//PUBLIC ROUTES
+//GET all active jobs
 router.get('/public', async (req, res) => {
   try {
     const { type, category, search } = req.query;
-    
+
     let query = `
-      SELECT id, title, company_name, company_logo, location, job_type, category, 
-             description, requirements, salary_range, application_url, 
+      SELECT id, title, company_name, company_logo, location, job_type, category,
+             description, requirements, salary_range, application_url,
              featured, posted_at, expires_at, views, clicks
-      FROM job_listings 
-      WHERE is_active = TRUE 
+      FROM job_listings
+      WHERE is_active = TRUE
         AND (expires_at IS NULL OR expires_at >= CURDATE())
     `;
-    
+
     const params = [];
 
     if (type && type !== 'all') {
       query += ` AND job_type = ?`;
       params.push(type);
     }
-    
+
     if (category && category !== 'all') {
       query += ` AND category = ?`;
       params.push(category);
     }
-    
+
     if (search) {
       query += ` AND (title LIKE ? OR company_name LIKE ? OR description LIKE ?)`;
       params.push(`%${search}%`, `%${search}%`, `%${search}%`);
@@ -44,9 +44,9 @@ router.get('/public', async (req, res) => {
     if (process.env.NODE_ENV !== 'production') {
     console.log('Executing query:', query);
     console.log('With params:', params);}
-    
+
     const [jobs] = await pool.execute(query, params);
-    
+
     res.json({
       success: true,
       count: jobs.length,
@@ -55,10 +55,10 @@ router.get('/public', async (req, res) => {
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
     console.error('Error fetching public jobs:', error);}
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
       error: 'Failed to fetch jobs',
-      message: error.message 
+      message: error.message
     });
   }
 });
@@ -67,22 +67,22 @@ router.get('/public', async (req, res) => {
 router.get('/public/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     const [jobs] = await pool.execute(
-      `SELECT * FROM job_listings 
-       WHERE id = ? 
-         AND is_active = TRUE 
+      `SELECT * FROM job_listings
+       WHERE id = ?
+         AND is_active = TRUE
          AND (expires_at IS NULL OR expires_at >= CURDATE())`,
       [id]
     );
-    
+
     if (jobs.length === 0) {
-      return res.status(404).json({ 
-        success: false, 
-        error: 'Job not found or expired' 
+      return res.status(404).json({
+        success: false,
+        error: 'Job not found or expired'
       });
     }
-    
+
     res.json({
       success: true,
       data: jobs[0]
@@ -90,9 +90,9 @@ router.get('/public/:id', async (req, res) => {
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
     console.error('Error fetching job details:', error);}
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
-      error: 'Failed to fetch job details' 
+      error: 'Failed to fetch job details'
     });
   }
 });
@@ -127,15 +127,13 @@ router.post('/:id/click', async (req, res) => {
   }
 });
 
-// ====== ADMIN PROTECTED ROUTES ======
-
 // GET all jobs
 router.get('/', authenticate, async (req, res) => {
   try {
     const [jobs] = await pool.execute(
       `SELECT * FROM job_listings ORDER BY posted_at DESC`
     );
-    
+
     res.json({
       success: true,
       count: jobs.length,
@@ -144,10 +142,10 @@ router.get('/', authenticate, async (req, res) => {
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
     console.error('Error fetching admin jobs:', error);}
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
       error: 'Failed to fetch jobs',
-      message: error.message 
+      message: error.message
     });
   }
 });
@@ -159,14 +157,14 @@ router.get('/:id', authenticate, async (req, res) => {
       'SELECT * FROM job_listings WHERE id = ?',
       [req.params.id]
     );
-    
+
     if (jobs.length === 0) {
-      return res.status(404).json({ 
-        success: false, 
-        error: 'Job not found' 
+      return res.status(404).json({
+        success: false,
+        error: 'Job not found'
       });
     }
-    
+
     res.json({
       success: true,
       data: jobs[0]
@@ -174,9 +172,9 @@ router.get('/:id', authenticate, async (req, res) => {
   } catch (error) {
     if (process.env.NODE_ENV !== 'production') {
     console.error('Error fetching job:', error);}
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
-      error: 'Failed to fetch job' 
+      error: 'Failed to fetch job'
     });
   }
 });
@@ -225,16 +223,15 @@ router.post('/', authenticate, upload.single('company_logo'), async (req, res) =
       } catch (uploadError) {
         if (process.env.NODE_ENV !== 'production') {
         console.error('Cloudinary upload error:', uploadError);}
-        // Continue without logo if upload fails
       }
     }
 
     // Insert into database
     const [result] = await pool.execute(
-      `INSERT INTO job_listings 
-       (title, company_name, company_logo, location, job_type, category, 
-        description, requirements, salary_range, application_url, 
-        expires_at, featured, is_active) 
+      `INSERT INTO job_listings
+       (title, company_name, company_logo, location, job_type, category,
+        description, requirements, salary_range, application_url,
+        expires_at, featured, is_active)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         title.trim(),
@@ -280,13 +277,13 @@ router.post('/', authenticate, upload.single('company_logo'), async (req, res) =
 router.put('/:id', authenticate, upload.single('company_logo'), async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     // Check if job exists
     const [existingJobs] = await pool.execute(
       'SELECT * FROM job_listings WHERE id = ?',
       [id]
     );
-    
+
     if (existingJobs.length === 0) {
       return res.status(404).json({
         success: false,
@@ -327,10 +324,10 @@ router.put('/:id', authenticate, upload.single('company_logo'), async (req, res)
     }
 
     await pool.execute(
-      `UPDATE job_listings SET 
-        title = ?, company_name = ?, company_logo = ?, location = ?, 
+      `UPDATE job_listings SET
+        title = ?, company_name = ?, company_logo = ?, location = ?,
         job_type = ?, category = ?, description = ?, requirements = ?,
-        salary_range = ?, application_url = ?, expires_at = ?, 
+        salary_range = ?, application_url = ?, expires_at = ?,
         featured = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
       [
@@ -378,13 +375,13 @@ router.put('/:id', authenticate, upload.single('company_logo'), async (req, res)
 router.delete('/:id', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     // Check if job exists
     const [existingJobs] = await pool.execute(
       'SELECT * FROM job_listings WHERE id = ?',
       [id]
     );
-    
+
     if (existingJobs.length === 0) {
       return res.status(404).json({
         success: false,
@@ -414,13 +411,13 @@ router.patch('/:id/status', authenticate, async (req, res) => {
   try {
     const { id } = req.params;
     const { is_active } = req.body;
-    
+
     // Check if job exists
     const [existingJobs] = await pool.execute(
       'SELECT * FROM job_listings WHERE id = ?',
       [id]
     );
-    
+
     if (existingJobs.length === 0) {
       return res.status(404).json({
         success: false,

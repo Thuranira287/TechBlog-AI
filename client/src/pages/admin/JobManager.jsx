@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Plus, Edit, Trash2, Eye, BarChart, Upload, 
-  Save, X, Calendar, Globe, Briefcase, 
-  MapPin, DollarSign, Clock, Check, ExternalLink 
+import {
+  Plus, Edit, Trash2, Eye, BarChart, Upload,
+  Save, X, Calendar, Globe, Briefcase,
+  MapPin, DollarSign, Clock, Check, ExternalLink
 } from 'lucide-react';
 import { adminApi } from '../../api/client';
 
@@ -69,7 +69,7 @@ const JobManager = () => {
     try {
       setLoading(true);
       const response = await adminApi.get('/jobs');
-      
+
       if (response.data.success) {
         setJobs(response.data.data);
         calculateStats(response.data.data);
@@ -91,7 +91,7 @@ const JobManager = () => {
     const featured = jobsData.filter(j => j.featured).length;
     const clicks = jobsData.reduce((sum, job) => sum + (job.clicks || 0), 0);
     const internships = jobsData.filter(j => j.job_type === 'internship').length;
-    
+
     setStats({ total, active, featured, clicks, internships });
   };
 
@@ -140,7 +140,7 @@ const JobManager = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     // Validate required fields
     if (!formData.title.trim() || !formData.company_name.trim() || !formData.application_url.trim()) {
       alert('Please fill in all required fields: Title, Company Name, and Application URL');
@@ -156,7 +156,7 @@ const JobManager = () => {
       setUploading(true);
 
       const jobData = new FormData();
-      
+
       // Append form data
       Object.keys(formData).forEach(key => {
         if (formData[key] !== null && formData[key] !== undefined) {
@@ -164,19 +164,19 @@ const JobManager = () => {
         }
       });
 
-      // Append logo file if exists
+      // Append logo file
       if (logoFile) {
         jobData.append('company_logo', logoFile);
       }
 
       let response;
       if (editingJob) {
-        // Update existing job - FIXED: changed from '/admin/jobs' to '/jobs'
+        // Update existing job
         response = await adminApi.put(`/jobs/${editingJob.id}`, jobData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
       } else {
-        // Create new job - FIXED: changed from '/admin/jobs' to '/jobs'
+        // Create new job
         response = await adminApi.post('/jobs', jobData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
@@ -220,7 +220,6 @@ const JobManager = () => {
     }
 
     try {
-      // FIXED: changed from '/admin/jobs' to '/jobs'
       await adminApi.delete(`/jobs/${id}`);
       alert('Job deleted successfully!');
       fetchJobs();
@@ -232,7 +231,6 @@ const JobManager = () => {
 
   const toggleJobStatus = async (id, currentStatus) => {
     try {
-      // FIXED: changed from '/admin/jobs' to '/jobs'
       await adminApi.patch(`/jobs/${id}/status`, {
         is_active: !currentStatus
       });
@@ -244,12 +242,6 @@ const JobManager = () => {
     }
   };
 
-  // Separate from toggleJobStatus above: that one only ever flips is_active
-  // and is meant for jobs that are already live. A job discovered by the
-  // automation pipeline sits at status 'pending_review' with is_active
-  // false - approving it needs to go through the automation endpoint so
-  // status and is_active move together, rather than the legacy toggle
-  // which only knows about is_active.
   const approveJob = async (id) => {
     try {
       await adminApi.post(`/automation/jobs/${id}/approve`);
@@ -301,7 +293,7 @@ const JobManager = () => {
       'internship': 'bg-purple-100 text-purple-800',
       'remote': 'bg-indigo-100 text-indigo-800'
     };
-    
+
     const label = type.replace('-', ' ').toUpperCase();
     return (
       <span className={`px-2 py-1 rounded text-xs font-medium ${colors[type] || 'bg-gray-100 text-gray-800'}`}>
@@ -707,8 +699,8 @@ const JobManager = () => {
                       <div className="flex items-start">
                         <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
                           {job.company_logo ? (
-                            <img 
-                              src={job.company_logo} 
+                            <img
+                              src={job.company_logo}
                               alt={job.company_name}
                               className="w-8 h-8 object-contain"
                               width="32"

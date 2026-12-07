@@ -20,14 +20,11 @@ export default function CookieCustomizeModal({ isOpen, onClose, onSave }) {
   const [analytics, setAnalytics] = useState(true);
   const [ads, setAds] = useState(true);
 
-  // Sync toggles from saved cookie preferences whenever modal opens
   useEffect(() => {
     if (!isOpen) return;
-    
-    // Read preferences from cookies
     const savedAnalytics = getCookie("techblog_analytics_consent");
     const savedAds = getCookie("techblog_ads_consent");
-    
+
     if (savedAnalytics !== null) setAnalytics(savedAnalytics === "true");
     if (savedAds !== null) setAds(savedAds === "true");
   }, [isOpen]);
@@ -35,21 +32,18 @@ export default function CookieCustomizeModal({ isOpen, onClose, onSave }) {
   const handleSave = () => {
     const expiryDate = Date.now() + 30 * 24 * 60 * 60 * 1000;
 
-    // Save preferences in cookies
+    // Save preferences
     setCookie("techblog_cookie_consent", "customized");
     setCookie("techblog_consent_expiry", expiryDate.toString());
     setCookie("techblog_analytics_consent", analytics.toString());
     setCookie("techblog_ads_consent", ads.toString());
 
-    // Clear service cookies if declined
     const clearServiceCookies = () => {
       document.cookie.split(";").forEach(cookie => {
         const cookieName = cookie.split("=")[0].trim();
-        // Analytics cookies
         if (cookieName.includes('_ga') || cookieName.includes('_gid')) {
           document.cookie = `${cookieName}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
         }
-        // AdSense cookies
         if (cookieName === 'NID' || cookieName === 'IDE') {
           document.cookie = `${cookieName}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
         }
@@ -66,7 +60,7 @@ export default function CookieCustomizeModal({ isOpen, onClose, onSave }) {
 
   if (!isOpen) return null;
 
-  // Reusable toggle component
+  // Toggle component
   const Toggle = ({ value, onChange, label }) => (
     <button
       onClick={() => onChange(!value)}

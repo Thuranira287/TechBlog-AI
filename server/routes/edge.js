@@ -1,26 +1,26 @@
 router.get('/category/:categorySlug', async (req, res) => {
   try {
     const { categorySlug } = req.params;
-    const { full } = req.query; // For AI crawlers
+    const { full } = req.query;
     const [category] = await pool.execute(
       `SELECT id, name, slug, description FROM categories WHERE slug = ?`,
       [categorySlug]
     );
-    
+
     if (!category.length) {
       return res.status(404).json({ error: 'Category not found' });
     }
-    
-    // Get minimal post data 
+
+    // Get minimal post data
     const [posts] = await pool.execute(`
       SELECT id, title, slug, excerpt, published_at, author_id,
              (SELECT name FROM authors WHERE id = posts.author_id) as author_name
-      FROM posts 
+      FROM posts
       WHERE category_id = ? AND status = 'published'
       ORDER BY published_at DESC
-      LIMIT ${full ? 20 : 6}  // More for AI, less for regular bots
+      LIMIT ${full ? 20 : 6}
     `, [category[0].id]);
-    
+
     // For AI crawlers, include full content
     if (full === 'true') {
       const postIds = posts.map(p => p.id);
@@ -28,17 +28,17 @@ router.get('/category/:categorySlug', async (req, res) => {
         const [contents] = await pool.execute(`
           SELECT id, content FROM posts WHERE id IN (?)
         `, [postIds]);
-        
+
         // Map content to posts
         posts.forEach(post => {
           const content = contents.find(c => c.id === post.id);
           if (content) {
-            post.content = content.content.substring(0, 3000); // Limit for performance
+            post.content = content.content.substring(0, 3000);
           }
         });
       }
     }
-    
+
     res.json({
       category: category[0],
       posts: posts,
@@ -48,10 +48,10 @@ router.get('/category/:categorySlug', async (req, res) => {
         for_edge: true
       }
     });
-    
+
   } catch (error) {
     console.error('[Edge API] Error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Internal server error',
       category: {
         name: req.params.categorySlug.replace(/-/g, ' '),

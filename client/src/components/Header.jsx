@@ -11,10 +11,7 @@ const Header = () => {
   const { categories } = useBlog()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
-
-  // Check if user is logged in
   const isLoggedIn = !!user
-  // Secret trigger - show admin after 3 quick clicks on logo
   const [clickCount, setClickCount] = useState(0)
   const [lastClickTime, setLastClickTime] = useState(0)
   const [showAdmin, setShowAdmin] = useState(false)
@@ -34,23 +31,22 @@ const Header = () => {
   const handleLogoClick = (e) => {
     e.preventDefault()
     const currentTime = new Date().getTime()
-    
+
     if (currentTime - lastClickTime < 1000) { // Within 1 second
       const newCount = clickCount + 1
       setClickCount(newCount)
-      
+
       if (newCount >= 3) {
         setShowAdmin(true)
         setClickCount(0)
-        // Show admin for 30 seconds
         setTimeout(() => setShowAdmin(false), 30000)
       }
     } else {
       setClickCount(1)
     }
-    
+
     setLastClickTime(currentTime)
-    navigate('/') // Navigate to home after secret trigger
+    navigate('/')
   }
 
   const handleLogout = async () => {
@@ -92,17 +88,17 @@ const Header = () => {
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
-          <Link 
-            to="/" 
+          <Link
+            to="/"
             className="flex items-center space-x-3 flex-shrink-0"
             onClick={handleLogoClick}
             title={clickCount > 0 ? `${3 - clickCount} more clicks for admin` : 'TechBlog AI'}
           >
             <div className="relative w-9 h-9">
               <div className="absolute inset-0 rounded-full border-2 border-blue-600 ring-2 ring-blue-100 ring-offset-1"></div>
-              <img 
-                src={TechBlogAI} 
-                alt="TechBlog AI Logo" 
+              <img
+                src={TechBlogAI}
+                alt="TechBlog AI Logo"
                 className="w-full h-full rounded-full object-cover p-0.5"
                 width="36"
                 height="36"
@@ -120,7 +116,7 @@ const Header = () => {
             <Link to="/" className="text-gray-700 hover:text-blue-600 font-medium text-sm px-3 py-2 rounded-lg hover:bg-blue-50">
               Home
             </Link>
-            
+
             {/* Categories Dropdown */}
             <div className="relative">
               <button
@@ -130,9 +126,9 @@ const Header = () => {
                 Articles
                 <ChevronDown className={`ml-1 w-4 h-4 transition-transform ${isCategoriesOpen ? 'rotate-180' : ''}`} />
               </button>
-              
+
               {isCategoriesOpen && (
-                <div 
+                <div
                   className="absolute top-full left-0 mt-2 w-56 bg-white rounded-lg shadow-lg border py-2 z-50"
                   onMouseLeave={() => setIsCategoriesOpen(false)}
                 >
@@ -168,7 +164,7 @@ const Header = () => {
                 </span>
               )}
             </Link>
-            
+
             <Link to="/advertise" className="text-gray-700 hover:text-blue-600 font-medium text-sm px-3 py-2 rounded-lg hover:bg-blue-50">
               Advertise
             </Link>
@@ -211,7 +207,7 @@ const Header = () => {
                       <span className="hidden lg:inline text-sm font-medium">{user?.username}</span>
                       <ChevronDown className="w-4 h-4" />
                     </button>
-                    
+
                     {isMenuOpen && (
                       <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-lg shadow-lg border py-2 z-50">
                         <Link
@@ -256,7 +252,7 @@ const Header = () => {
                 </>
               )}
 
-              {/* Mobile Menu Button */}
+              {/* Mobile*/}
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 className="lg:hidden p-2 rounded-lg hover:bg-gray-100"
@@ -294,7 +290,7 @@ const Header = () => {
               >
                 Home
               </Link>
-              
+
               <Link
                 to="/jobs"
                 className="flex items-center justify-between px-4 py-3 text-gray-700 hover:text-blue-600 hover:bg-blue-50 font-medium rounded-lg"
@@ -310,7 +306,7 @@ const Header = () => {
                   </span>
                 )}
               </Link>
-              
+
               <Link
                 to="/advertise"
                 className="block px-4 py-3 text-gray-700 hover:text-blue-600 hover:bg-blue-50 font-medium rounded-lg"

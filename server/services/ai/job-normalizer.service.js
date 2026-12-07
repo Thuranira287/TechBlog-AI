@@ -38,7 +38,7 @@ Return a JSON object with exactly this shape (null for anything not explicitly p
     system: NORMALIZER_SYSTEM_PROMPT,
     prompt,
     maxTokens: 2000,
-    temperature: 0.2, // low temperature: this is extraction, not creative writing
+    temperature: 0.2,
     validate: (parsed) => {
       if (!parsed.title || !parsed.company_name) {
         return 'title or company_name missing from normalized output';

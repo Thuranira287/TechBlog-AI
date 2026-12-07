@@ -3,19 +3,17 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 
-// Polyfill for older browsers if needed
 if (typeof globalThis === 'undefined') {
   window.globalThis = window;
 }
 
-// Remove any console warnings in production
 if (process.env.NODE_ENV === 'production') {
   console.log = () => {};
   console.warn = () => {};
   console.error = () => {};
 }
 
-// Remove loading screen once React is ready
+// Remove loading screen
 document.addEventListener('DOMContentLoaded', () => {
   const loadingScreen = document.getElementById('loading-screen');
   if (loadingScreen) {

@@ -73,7 +73,7 @@ async function processSource(pool, source, runId) {
   // Freshness
   const freshnessCutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
   const freshItems = items.filter((item) => {
-    if (!item.posted_at) return true; // no date info - process it, dedupe will still catch repeats
+    if (!item.posted_at) return true;
     const t = new Date(item.posted_at).getTime();
     return isNaN(t) || t >= freshnessCutoff;
   });

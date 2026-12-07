@@ -4,45 +4,41 @@ import { authenticate } from '../middleware/auth.js';
 
 const router = express.Router();
 
-/* -----------------------------
-   VALIDATION FUNCTIONS
------------------------------ */
+// VALIDATION FUNCTIONS
 const validateCommentData = (data) => {
   const { post_id, author_name, author_email, content } = data;
   const errors = [];
-  
+
   if (!post_id) errors.push('Post ID is required');
   if (!author_name?.trim()) errors.push('Name is required');
   if (!author_email?.trim()) errors.push('Email is required');
   if (!content?.trim()) errors.push('Comment content is required');
-  
+
   // Email validation
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (author_email && !emailRegex.test(author_email)) {
     errors.push('Invalid email format');
   }
-  
+
   return errors;
 };
 
 const validateReactionData = (data) => {
   const { type, user_email } = data;
   const errors = [];
-  
+
   if (!type || !['like', 'dislike'].includes(type)) {
     errors.push('Reaction type must be "like" or "dislike"');
   }
-  
+
   if (!user_email?.trim()) {
     errors.push('User email is required');
   }
-  
+
   return errors;
 };
 
-/* -----------------------------
-   HELPER FUNCTIONS
------------------------------ */
+// HELPER FUNCTIONS
 const getUpdatedComment = async (commentId) => {
   const [updated] = await pool.execute(
     'SELECT id, likes, dislikes FROM comments WHERE id = ?',
@@ -51,24 +47,21 @@ const getUpdatedComment = async (commentId) => {
   return updated[0];
 };
 
-/* -----------------------------
-   PUBLIC ROUTES
------------------------------ */
-
+// PUBLIC ROUTES
 // GET comments for a post
 router.get('/post/:postId', async (req, res) => {
   try {
     const { postId } = req.params;
     process.env.NODE_ENV === 'development' &&
     console.log(`📋 Fetching comments for post ${postId}`);
-    
+
     const [comments] = await pool.execute(
-      `SELECT c.*, 
-              COALESCE(c.likes, 0) AS likes, 
+      `SELECT c.*,
+              COALESCE(c.likes, 0) AS likes,
               COALESCE(c.dislikes, 0) AS dislikes
        FROM comments c
        WHERE c.post_id = ? AND c.status = 'approved'
-       ORDER BY 
+       ORDER BY
          CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END,
          created_at ASC`,
       [postId]
@@ -79,7 +72,7 @@ router.get('/post/:postId', async (req, res) => {
     res.json(comments);
   } catch (err) {
     process.env.NODE_ENV === 'development' && console.error('Error fetching comments:', err);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to fetch comments',
       message: process.env.NODE_ENV === 'development' ? err.message : undefined
     });
@@ -89,16 +82,16 @@ router.get('/post/:postId', async (req, res) => {
 // POST new comment or reply
 router.post('/', async (req, res) => {
   const connection = await pool.getConnection();
-  
+
   try {
     const { post_id, author_name, author_email, content, parent_id = null } = req.body;
 
     // Validate input
     const validationErrors = validateCommentData(req.body);
     if (validationErrors.length > 0) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         error: 'Validation failed',
-        details: validationErrors 
+        details: validationErrors
       });
     }
 
@@ -109,7 +102,7 @@ router.post('/', async (req, res) => {
       `SELECT id FROM posts WHERE id = ? AND status = 'published'`,
       [post_id]
     );
-    
+
     if (!posts.length) {
       await connection.rollback();
       return res.status(404).json({ error: 'Post not found or not published' });
@@ -117,7 +110,7 @@ router.post('/', async (req, res) => {
 
     // Insert comment
     const [result] = await connection.execute(
-      `INSERT INTO comments 
+      `INSERT INTO comments
        (post_id, author_name, author_email, content, parent_id, status, likes, dislikes)
        VALUES (?, ?, ?, ?, ?, 'pending', 0, 0)`,
       [post_id, author_name.trim(), author_email.trim(), content.trim(), parent_id]
@@ -125,14 +118,14 @@ router.post('/', async (req, res) => {
 
     await connection.commit();
 
-    res.status(201).json({ 
-      id: result.insertId, 
-      message: 'Comment submitted for moderation' 
+    res.status(201).json({
+      id: result.insertId,
+      message: 'Comment submitted for moderation'
     });
   } catch (err) {
     await connection.rollback();
     console.error('Error creating comment:', err);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to create comment',
       message: process.env.NODE_ENV === 'development' ? err.message : undefined
     });
@@ -144,7 +137,7 @@ router.post('/', async (req, res) => {
 // POST reaction to comment
 router.post('/:id/reactions', async (req, res) => {
   const connection = await pool.getConnection();
-  
+
   try {
     const { type, user_email } = req.body;
     const commentId = req.params.id;
@@ -152,9 +145,9 @@ router.post('/:id/reactions', async (req, res) => {
     // Validate input
     const validationErrors = validateReactionData(req.body);
     if (validationErrors.length > 0) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         error: 'Validation failed',
-        details: validationErrors 
+        details: validationErrors
       });
     }
 
@@ -165,7 +158,7 @@ router.post('/:id/reactions', async (req, res) => {
       `SELECT id FROM comments WHERE id = ? AND status = 'approved'`,
       [commentId]
     );
-    
+
     if (!comments.length) {
       await connection.rollback();
       return res.status(404).json({ error: 'Comment not found or not approved' });
@@ -178,22 +171,22 @@ router.post('/:id/reactions', async (req, res) => {
     );
 
     let action = 'created';
-    
+
     if (existing.length > 0) {
       const oldType = existing[0].type;
-      
+
       if (oldType === type) {
         // Remove reaction (toggle off)
         await connection.execute(
           'DELETE FROM reactions WHERE comment_id = ? AND user_email = ?',
           [commentId, user_email.trim()]
         );
-        
+
         await connection.execute(
           `UPDATE comments SET ${type}s = GREATEST(0, ${type}s - 1) WHERE id = ?`,
           [commentId]
         );
-        
+
         action = 'removed';
       } else {
         // Change reaction type
@@ -202,27 +195,27 @@ router.post('/:id/reactions', async (req, res) => {
           'DELETE FROM reactions WHERE comment_id = ? AND user_email = ?',
           [commentId, user_email.trim()]
         );
-        
+
         // Decrement old reaction count
         const oldColumn = oldType === 'like' ? 'likes' : 'dislikes';
         await connection.execute(
           `UPDATE comments SET ${oldColumn} = GREATEST(0, ${oldColumn} - 1) WHERE id = ?`,
           [commentId]
         );
-        
+
         // Add new reaction
         await connection.execute(
           'INSERT INTO reactions (comment_id, user_email, type) VALUES (?, ?, ?)',
           [commentId, user_email.trim(), type]
         );
-        
+
         // Increment new reaction count
         const newColumn = type === 'like' ? 'likes' : 'dislikes';
         await connection.execute(
           `UPDATE comments SET ${newColumn} = ${newColumn} + 1 WHERE id = ?`,
           [commentId]
         );
-        
+
         action = 'changed';
       }
     } else {
@@ -231,7 +224,7 @@ router.post('/:id/reactions', async (req, res) => {
         'INSERT INTO reactions (comment_id, user_email, type) VALUES (?, ?, ?)',
         [commentId, user_email.trim(), type]
       );
-      
+
       const column = type === 'like' ? 'likes' : 'dislikes';
       await connection.execute(
         `UPDATE comments SET ${column} = ${column} + 1 WHERE id = ?`,
@@ -243,9 +236,9 @@ router.post('/:id/reactions', async (req, res) => {
 
     // Return updated comment
     const updatedComment = await getUpdatedComment(commentId);
-    
-    res.json({ 
-      success: true, 
+
+    res.json({
+      success: true,
       action,
       type,
       comment: updatedComment
@@ -254,17 +247,17 @@ router.post('/:id/reactions', async (req, res) => {
   } catch (err) {
     await connection.rollback();
     console.error('Error handling reaction:', err);
-    
+
     // Handle specific MySQL errors
     let statusCode = 500;
     let errorMessage = 'Failed to process reaction';
-    
+
     if (err.code === 'ER_NO_REFERENCED_ROW_2') {
       statusCode = 404;
       errorMessage = 'Comment not found';
     }
-    
-    res.status(statusCode).json({ 
+
+    res.status(statusCode).json({
       error: errorMessage,
       message: process.env.NODE_ENV === 'development' ? err.message : undefined
     });
@@ -277,35 +270,33 @@ router.post('/:id/reactions', async (req, res) => {
 router.get('/:id/reactions/:user_email', async (req, res) => {
   try {
     const { id, user_email } = req.params;
-    
+
     const [reactions] = await pool.execute(
       'SELECT type FROM reactions WHERE comment_id = ? AND user_email = ?',
       [id, user_email]
     );
-    
-    res.json({ 
-      hasReacted: reactions.length > 0, 
-      type: reactions.length ? reactions[0].type : null 
+
+    res.json({
+      hasReacted: reactions.length > 0,
+      type: reactions.length ? reactions[0].type : null
     });
   } catch (err) {
     console.error('Error fetching reaction:', err);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to fetch reaction status',
       message: process.env.NODE_ENV === 'development' ? err.message : undefined
     });
   }
 });
 
-/* -----------------------------
-   ADMIN ROUTES (Protected)
------------------------------ */
+// ADMIN ROUTES (Protected)
 router.use('/admin', authenticate);
 
 router.get('/admin', async (req, res) => {
   try {
     const [comments] = await pool.execute(
-      `SELECT c.*, 
-              p.title AS post_title, 
+      `SELECT c.*,
+              p.title AS post_title,
               p.slug AS post_slug,
               COUNT(r.id) AS total_reactions
        FROM comments c
@@ -317,7 +308,7 @@ router.get('/admin', async (req, res) => {
     res.json(comments);
   } catch (err) {
     console.error('Error fetching admin comments:', err);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to fetch comments',
       message: process.env.NODE_ENV === 'development' ? err.message : undefined
     });
@@ -326,14 +317,14 @@ router.get('/admin', async (req, res) => {
 
 router.put('/admin/:id', async (req, res) => {
   const connection = await pool.getConnection();
-  
+
   try {
     const { id } = req.params;
     const { status, admin_notes } = req.body;
-    
+
     if (!status || !['approved', 'rejected', 'pending'].includes(status)) {
-      return res.status(400).json({ 
-        error: 'Valid status is required (approved, rejected, pending)' 
+      return res.status(400).json({
+        error: 'Valid status is required (approved, rejected, pending)'
       });
     }
 
@@ -350,16 +341,16 @@ router.put('/admin/:id', async (req, res) => {
     }
 
     await connection.commit();
-    
-    res.json({ 
+
+    res.json({
       message: 'Comment updated successfully',
       status,
-      id 
+      id
     });
   } catch (err) {
     await connection.rollback();
     console.error('Error updating comment:', err);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to update comment',
       message: process.env.NODE_ENV === 'development' ? err.message : undefined
     });
@@ -370,10 +361,10 @@ router.put('/admin/:id', async (req, res) => {
 
 router.delete('/admin/:id', async (req, res) => {
   const connection = await pool.getConnection();
-  
+
   try {
     const { id } = req.params;
-    
+
     await connection.beginTransaction();
 
     // First delete reactions to maintain referential integrity
@@ -394,15 +385,15 @@ router.delete('/admin/:id', async (req, res) => {
     }
 
     await connection.commit();
-    
-    res.json({ 
+
+    res.json({
       message: 'Comment and associated reactions deleted successfully',
-      id 
+      id
     });
   } catch (err) {
     await connection.rollback();
     console.error('Error deleting comment:', err);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to delete comment',
       message: process.env.NODE_ENV === 'development' ? err.message : undefined
     });
@@ -415,7 +406,7 @@ router.delete('/admin/:id', async (req, res) => {
 router.get('/admin/stats', authenticate, async (req, res) => {
   try {
     const [stats] = await pool.execute(
-      `SELECT 
+      `SELECT
         COUNT(*) as total_comments,
         SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved,
         SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
@@ -424,7 +415,7 @@ router.get('/admin/stats', authenticate, async (req, res) => {
         SUM(dislikes) as total_dislikes
        FROM comments`
     );
-    
+
     res.json(stats[0]);
   } catch (err) {
     process.env.NODE_ENV === 'development' && console.error('Error fetching comment stats:', err);
@@ -434,7 +425,7 @@ router.get('/admin/stats', authenticate, async (req, res) => {
 
 // Health check endpoint
 router.get('/health', (req, res) => {
-  res.json({ 
+  res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
     service: 'Comments API'

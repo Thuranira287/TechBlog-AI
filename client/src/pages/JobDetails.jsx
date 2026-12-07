@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { 
-  MapPin, Briefcase, Clock, DollarSign, Globe, 
-  Calendar, ChevronLeft, ExternalLink, Building, 
+import {
+  MapPin, Briefcase, Clock, DollarSign, Globe,
+  Calendar, ChevronLeft, ExternalLink, Building,
   CheckCircle, Users, Award, Mail, Phone, Share2
 } from 'lucide-react';
 import { api } from '../api/client';
@@ -40,13 +40,13 @@ const JobDetails = () => {
     try {
       setLoading(true);
       setError(null);
-      
+
       // Fetch job details
       const response = await api.get(`/jobs/public/${id}`);
-      
+
       if (response.data.success) {
         setJob(response.data.data);
-        
+
         // Fetch related jobs
         fetchRelatedJobs(response.data.data.category, response.data.data.id);
       } else {
@@ -78,12 +78,11 @@ const JobDetails = () => {
     try {
       // Track the click
       await api.post(`/jobs/${id}/click`);
-      
+
       // Open application URL in new tab
       window.open(job.application_url, '_blank', 'noopener,noreferrer');
     } catch (error) {
       console.error('Error tracking click:', error);
-      // Still open the URL even if tracking fails
       window.open(job.application_url, '_blank', 'noopener,noreferrer');
     }
   };
@@ -101,11 +100,9 @@ const JobDetails = () => {
         });
       } catch (error) {
         console.log('Sharing cancelled:', error);
-        // Fallback to copy to clipboard
         copyToClipboard(shareUrl);
       }
     } else {
-      // Fallback for desktop and older browsers
       copyToClipboard(shareUrl);
     }
   };
@@ -116,7 +113,6 @@ const JobDetails = () => {
       setTimeout(() => setCopied(false), 2000);
     }).catch(err => {
       console.error('Failed to copy:', err);
-      // Fallback for older browsers
       const textArea = document.createElement('textarea');
       textArea.value = text;
       document.body.appendChild(textArea);
@@ -178,7 +174,7 @@ const JobDetails = () => {
   if (error || !job) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-       
+
         <Helmet>
           <meta name="robots" content="noindex, follow" />
         </Helmet>
@@ -201,9 +197,9 @@ const JobDetails = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Add meta tags for social sharing */}
+      {/* meta tags for social sharing */}
       <JobMetaTags job={job} />
-      
+
       {/* Back Navigation */}
       <div className="bg-white border-b">
         <div className="max-w-6xl mx-auto px-4 py-4">
@@ -228,8 +224,8 @@ const JobDetails = () => {
                   <div className="flex items-start mb-4">
                     <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center mr-4 flex-shrink-0">
                       {job.company_logo ? (
-                        <img 
-                          src={job.company_logo} 
+                        <img
+                          src={job.company_logo}
                           alt={job.company_name}
                           className="w-12 h-12 object-contain"
                           width="48"
@@ -279,7 +275,7 @@ const JobDetails = () => {
                         <div className="font-medium">{job.location || 'Not specified'}</div>
                       </div>
                     </div>
-                    
+
                     <div className="flex items-center p-3 bg-gray-50 rounded-lg">
                       <Briefcase className="w-5 h-5 text-gray-500 mr-3" />
                       <div>
@@ -289,7 +285,7 @@ const JobDetails = () => {
                         </div>
                       </div>
                     </div>
-                    
+
                     {job.salary_range && (
                       <div className="flex items-center p-3 bg-gray-50 rounded-lg">
                         <DollarSign className="w-5 h-5 text-gray-500 mr-3" />
@@ -299,7 +295,7 @@ const JobDetails = () => {
                         </div>
                       </div>
                     )}
-                    
+
                     <div className="flex items-center p-3 bg-gray-50 rounded-lg">
                       <Calendar className="w-5 h-5 text-gray-500 mr-3" />
                       <div>
@@ -376,7 +372,7 @@ const JobDetails = () => {
                     </div>
                   )}
 
-                  {/* Benefits (Optional - can be added to your database) */}
+                  {/* Benefits */}
                   <div className="mb-8">
                     <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center">
                       <Award className="w-6 h-6 mr-2 text-yellow-600" />
@@ -463,13 +459,13 @@ const JobDetails = () => {
             </div>
           </div>
 
-          {/* Sidebar - 1/3 width */}
+          {/* Sidebar */}
           <div className="lg:col-span-1">
             {/* Quick Apply Card */}
             <div className="bg-gradient-to-br from-blue-600 to-teal-600 text-white rounded-xl shadow-lg p-6 mb-6 sticky top-6">
               <h3 className="text-xl font-bold mb-4">Quick Apply</h3>
               <p className="mb-6">Ready to take the next step in your career?</p>
-              
+
               <button
                 onClick={handleApplyClick}
                 className="w-full bg-white text-blue-600 hover:bg-gray-100 font-bold py-4 rounded-lg text-lg transition-colors mb-4 flex items-center justify-center"
@@ -477,7 +473,7 @@ const JobDetails = () => {
                 <ExternalLink className="w-5 h-5 mr-2" />
                 Apply Now
               </button>
-              
+
               <div className="text-sm opacity-90">
                 <div className="flex items-center mb-2">
                   <Clock className="w-4 h-4 mr-2" />
@@ -503,7 +499,7 @@ const JobDetails = () => {
                   <Share2 className="w-5 h-5 mr-2" />
                   Share with Friends
                 </button>
-                
+
                 <div className="flex space-x-2">
                   <button
                     onClick={shareOnWhatsApp}
@@ -518,7 +514,7 @@ const JobDetails = () => {
                     Facebook
                   </button>
                 </div>
-                
+
                 <div className="pt-4 border-t">
                   <p className="text-sm text-gray-600 mb-2">Copy direct link:</p>
                   <div className="flex">

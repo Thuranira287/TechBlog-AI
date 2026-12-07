@@ -29,50 +29,48 @@ if (isProduction) {
   app.set('trust proxy', 1);
 }
 
-// ========== CORS Configuration ==========
+// CORS Configuration
 const corsOptions = {
   origin: (origin, callback) => {
     if (!origin) {
       return callback(null, true);
     }
-    
+
     // Allow localhost
-    const isLocalhost = origin.includes('localhost') || 
+    const isLocalhost = origin.includes('localhost') ||
                        origin.includes('127.0.0.1') ||
                        origin.startsWith('http://192.168.') ||
                        origin.startsWith('http://10.0.');
-    
+
     if (isLocalhost) {
       if (isDevelopment) {
          console.log(`Allowing localhost origin: ${origin}`);
       }
       return callback(null, true);
     }
-    
+
     //allowed origins
     const allowedOrigins = [
       'https://aitechblogs.netlify.app',
       'https://techblogai-backend.onrender.com',
       'https://www.aitechblogs.netlify.app'
     ];
-    // Allow any netlify or render subdomain
     if (origin?.endsWith('.netlify.app') || origin?.endsWith('.onrender.com')) {
       return callback(null, true);
     }
-    
-    // Check exact matches
+
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
-    
+
     console.warn(`Blocked by CORS: ${origin}`);
     callback(new Error('Not allowed by CORS'));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: [
-    'Content-Type', 
-    'Authorization', 
+    'Content-Type',
+    'Authorization',
     'X-Requested-With',
     'Accept',
     'Origin',
@@ -82,7 +80,7 @@ const corsOptions = {
     'x-request-id',
     'X-Request-Type',
     'Cookie',
-    'Set-Cookie'  
+    'Set-Cookie'
   ],
   exposedHeaders: [
     'Content-Range',
@@ -91,7 +89,7 @@ const corsOptions = {
     'X-RateLimit-Limit',
     'X-RateLimit-Remaining',
     'X-RateLimit-Reset',
-    'Set-Cookie'  
+    'Set-Cookie'
   ],
   maxAge: isProduction ? 3600 : 86400,
   preflightContinue: false,
@@ -102,12 +100,12 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
-// ========== Body Parsers ==========
+//  Body Parsers
 app.use(express.json({ limit: isProduction ? '5mb' : '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: isProduction ? '5mb' : '10mb' }));
 app.use(cookieParser());
 
-// ========== Rate Limiting ==========
+//  Rate Limiting
 const rateLimitConfig = {
   windowMs: isDevelopment ? 60 * 1000 : 15 * 60 * 1000,
   max: isDevelopment ? 1000 : 100,
@@ -119,7 +117,7 @@ const rateLimitConfig = {
   legacyHeaders: false,
   skipSuccessfulRequests: false,
   skip: (req) => {
-    return req.path === '/api/health' || 
+    return req.path === '/api/health' ||
            req.path.startsWith('/uploads/') ||
            req.path === '/sitemap.xml' ||
            req.path === '/sitemap-ai.xml' ||
@@ -143,7 +141,7 @@ const limiter = rateLimit(rateLimitConfig);
 
 app.use('/api', limiter);
 
-// ========== Helmet Security Headers ==========
+//  Helmet Security Headers
 const helmetConfig = {
   crossOriginResourcePolicy: { policy: "cross-origin" },
   crossOriginEmbedderPolicy: false,
@@ -151,7 +149,7 @@ const helmetConfig = {
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: [
-        "'self'", 
+        "'self'",
         "'unsafe-inline'",
         "https://www.google.com",
         "https://www.google.com/recaptcha/",
@@ -162,18 +160,18 @@ const helmetConfig = {
         "https://analytics.ahrefs.com"
       ],
       styleSrc: [
-        "'self'", 
-        "'unsafe-inline'", 
+        "'self'",
+        "'unsafe-inline'",
         "https://fonts.googleapis.com"
       ],
       fontSrc: [
-        "'self'", 
+        "'self'",
         "https://fonts.gstatic.com"
       ],
       imgSrc: [
-        "'self'", 
-        "https:", 
-        "blob:", 
+        "'self'",
+        "https:",
+        "blob:",
         "data:"
       ],
       connectSrc: [
@@ -184,7 +182,7 @@ const helmetConfig = {
         "https://aitechblogs.netlify.app",
         "https://ep1.adtrafficquality.google",
         "https://ep2.adtrafficquality.google",
-        "wss://*.netlify.app" 
+        "wss://*.netlify.app"
       ],
       frameSrc: [
         "'self'",
@@ -200,10 +198,10 @@ const helmetConfig = {
       upgradeInsecureRequests: [],
     },
   },
-  hsts: isProduction ? { 
-    maxAge: 31536000, 
-    includeSubDomains: true, 
-    preload: true 
+  hsts: isProduction ? {
+    maxAge: 31536000,
+    includeSubDomains: true,
+    preload: true
   } : false,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   noSniff: true,
@@ -215,13 +213,13 @@ const helmetConfig = {
 
 app.use(helmet(helmetConfig));
 
-// ========== Cookie Security Headers ==========
+//  Cookie Security Headers
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   next();
 });
 
-// ========== Static Files ==========
+//  Static Files
 app.use('/uploads', express.static('uploads', {
   setHeaders: (res, path) => {
     res.set('Access-Control-Allow-Origin', '*');
@@ -232,9 +230,8 @@ app.use('/uploads', express.static('uploads', {
   immutable: true
 }));
 
-// ========== Development Middleware ==========
+//  Development Middleware
 if (isDevelopment) {
-  // Logging middleware
   app.use((req, res, next) => {
     console.log(`[${new Date().toISOString()}] ${req.method} ${req.path} - ${req.ip}`);
     next();
@@ -244,7 +241,7 @@ if (isDevelopment) {
     console.log(`Admin Route: ${req.method} ${req.path}`);
     next();
   });
-  
+
   // Debug endpoint for CORS
   app.get('/api/debug/cors', (req, res) => {
     res.json({
@@ -258,7 +255,7 @@ if (isDevelopment) {
   });
 }
 
-// ========== API Routes ==========
+//  API Routes
 app.use('/api/posts', postsRouter);
 app.use('/api/categories', categoriesRouter);
 app.use('/api/comments', commentsRouter);
@@ -269,10 +266,10 @@ app.use('/api/jobs', jobsRouter);
 app.use('/api/ai', aiRouter);
 app.use('/api', feedRouter);
 
-// ========== Health Check ==========
+//  Health Check
 app.get('/api/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
+  res.json({
+    status: 'OK',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV,
     uptime: process.uptime(),
@@ -284,9 +281,7 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// ========== Sitemaps & SEO ==========
-
-// Helper to escape XML
+//  Sitemaps & SEO
 function escapeXml(unsafe) {
   if (!unsafe) return '';
   return unsafe
@@ -297,7 +292,7 @@ function escapeXml(unsafe) {
     .replace(/'/g, '&apos;');
 }
 
-// Sitemap generator 
+// Sitemap generator
 app.get('/sitemap.xml', async (req, res) => {
   try {
     const baseUrl = process.env.FRONTEND_URL || 'https://aitechblogs.netlify.app';
@@ -326,14 +321,14 @@ app.get('/sitemap.xml', async (req, res) => {
 
     let sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`;
-    
+
     sitemap += `
   <url>
     <loc>${baseUrl}</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>`;
-    
+
     STATIC_PAGES.forEach(page => {
       sitemap += `
   <url>
@@ -342,7 +337,7 @@ app.get('/sitemap.xml', async (req, res) => {
     <priority>${page.priority}</priority>
   </url>`;
     });
-    
+
     categories.forEach(cat => {
       sitemap += `
   <url>
@@ -403,7 +398,7 @@ app.get('/sitemap-ai.xml', async (req, res) => {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:ai="https://schema.org/">
   <!-- AI Training Sitemap - Generated: ${new Date().toISOString().split('T')[0]} -->
-  
+
   <url>
     <loc>${escapeXml(baseUrl + '/api/ai/feed')}</loc>
     <lastmod>${new Date().toISOString()}</lastmod>
@@ -429,7 +424,7 @@ app.get('/sitemap-ai.xml', async (req, res) => {
       <ai:format>application/rss+xml</ai:format>
     </ai:dataset>
   </url>`;
-    
+
     posts.forEach(post => {
       const contentText = post.content ? post.content.replace(/<[^>]*>/g, '').trim() : '';
       const wordCount = contentText ? contentText.split(/\s+/).length : 50;
@@ -472,7 +467,7 @@ app.get('/sitemap-ai.xml', async (req, res) => {
 // Robots.txt
 app.get('/robots.txt', (req, res) => {
   const baseUrl = process.env.FRONTEND_URL || 'https://aitechblogs.netlify.app';
-  
+
   const robots = `# TechBlog AI - Robots.txt
 # Generated: ${new Date().toISOString().split('T')[0]}
 
@@ -512,26 +507,25 @@ Disallow: /
 # Sitemaps
 Sitemap: ${baseUrl}/sitemap.xml
 Sitemap: ${baseUrl}/sitemap-ai.xml`;
-  
+
   res.type('text/plain');
   res.set('Cache-Control', 'public, max-age=86400');
   res.send(robots);
 });
 
-// ====== Stats Endpoint ======
+//  Stats Endpoint
 app.get('/api/stats', async (req, res) => {
   try {
-    //caching headers for stats
     res.set('Cache-Control', 'public, max-age=300');
-    
+
     const [visitorResult] = await pool.execute(`
       SELECT COUNT(DISTINCT ip_address) as monthly_visitors
-      FROM analytics 
+      FROM analytics
       WHERE created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
     `);
-    
+
     const [affiliateResult] = await pool.execute(`
-      SELECT affiliate_name as name, 
+      SELECT affiliate_name as name,
              SUM(clicks) as clicks,
              ROUND((SUM(clicks) * 100.0 / NULLIF(SUM(impressions), 0)), 1) as conversion_rate
       FROM affiliate_clicks
@@ -540,15 +534,15 @@ app.get('/api/stats', async (req, res) => {
       ORDER BY clicks DESC
       LIMIT 5
     `);
-    
+
     const [postsResult] = await pool.execute(
       'SELECT COUNT(*) as total_posts FROM posts WHERE status = "published"'
     );
-    
+
     const [categoriesResult] = await pool.execute(
       'SELECT COUNT(*) as total_categories FROM categories'
     );
-    
+
     const [topCategories] = await pool.execute(`
       SELECT c.name, COUNT(p.id) as post_count
       FROM categories c
@@ -602,28 +596,28 @@ app.get('/api/logos', async (req, res) => {
   try {
     //caching headers
     res.set('Cache-Control', 'public, max-age=3600'); // 1 hour cache
-    
+
     const [logos] = await pool.execute(`
       SELECT id, name, image_url as logo, website, description
-      FROM partner_logos 
-      WHERE is_active = 1 
+      FROM partner_logos
+      WHERE is_active = 1
       ORDER BY display_order ASC
       LIMIT 12
     `);
-    
+
     if (logos.length === 0) {
       // Return default logos
       const defaultLogos = [
-        { 
-          id: 1, 
-          name: "DigitalOcean", 
+        {
+          id: 1,
+          name: "DigitalOcean",
           logo: "https://www.digitalocean.com/_next/static/media/logo.6b42f3d3.svg",
           website: "https://www.digitalocean.com",
           description: "Cloud Infrastructure"
         },
-        { 
-          id: 2, 
-          name: "Cloudflare", 
+        {
+          id: 2,
+          name: "Cloudflare",
           logo: "https://www.cloudflare.com/img/logo/cloudflare-logo-white.svg",
           website: "https://www.cloudflare.com",
           description: "Web Performance & Security"
@@ -639,7 +633,7 @@ app.get('/api/logos', async (req, res) => {
   }
 });
 
-// ====== API Documentation ======
+//  API Documentation
 app.get('/api', (req, res) => {
   const endpoints = {
     posts: '/api/posts',
@@ -654,7 +648,7 @@ app.get('/api', (req, res) => {
     logos: '/api/logos',
     ai: '/api/ai'
   };
-  
+
   res.json({
     message: 'AI Tech Blogs API',
     version: '1.0.0',
@@ -665,9 +659,9 @@ app.get('/api', (req, res) => {
   });
 });
 
-// ====== 404 Handler ======
+//  404 Handler
 app.use((req, res) => {
-  res.status(404).json({ 
+  res.status(404).json({
     error: 'Route not found',
     path: req.path,
     method: req.method,
@@ -675,11 +669,11 @@ app.use((req, res) => {
   });
 });
 
-// ====== Global Error Handler ======
+//  Global Error Handler
 app.use((err, req, res, next) => {
   const status = err.status || 500;
   const message = isDevelopment ? err.message : 'Internal Server Error';
-  
+
   console.error(`[${new Date().toISOString()}] Error:`, {
     status,
     message: err.message,
@@ -696,7 +690,7 @@ app.use((err, req, res, next) => {
   });
 });
 
-// ========== Start Server ==========
+//  Start Server
 const startServer = async () => {
   try {
     await connectDB();

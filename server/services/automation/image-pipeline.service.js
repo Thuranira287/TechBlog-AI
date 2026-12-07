@@ -2,7 +2,7 @@ import { generateImage, ImageGenerationError } from '../ai/image-generation.serv
 import { uploadGeneratedArticleImage } from '../../config/cloudinary.js';
 import { buildPrompt, validateImageSpec, deriveAltText } from './image-prompt.js';
 
-const MIN_VALID_IMAGE_BYTES = 5 * 1024; // reject anything suspiciously tiny (likely corrupted/empty)
+const MIN_VALID_IMAGE_BYTES = 5 * 1024;
 const VALID_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 async function downloadAndValidateImage(url) {

@@ -79,7 +79,7 @@ const PRIVATE_HOSTNAME_PATTERNS = [
   /^10\./,
   /^172\.(1[6-9]|2\d|3[01])\./,
   /^192\.168\./,
-  /^169\.254\./, // link-local, including cloud metadata endpoints
+  /^169\.254\./,
   /^\[?::1\]?$/,
   /^\[?fc00:/i,
   /^\[?fe80:/i,

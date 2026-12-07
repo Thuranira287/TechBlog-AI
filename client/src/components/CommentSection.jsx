@@ -12,10 +12,6 @@ import {
   ChevronUp,
 } from 'lucide-react';
 
-/* -----------------------------
-   Helpers
------------------------------ */
-
 const AVATAR_COLORS = [
   'bg-blue-600',
   'bg-green-600',
@@ -36,30 +32,6 @@ const isAdmin = (email) => {
   return ADMINS.includes(email);
 };
 
-/* -----------------------------
-   LTR Textarea — immune to RTL inheritance from any ancestor.
-
-   Why the bug only hits the REPLY textarea (not the main one):
-   ─────────────────────────────────────────────────────────────
-   The reply textarea mounts DYNAMICALLY after a button click.
-   At that exact moment the browser walks up the DOM tree to
-   resolve the initial caret direction. If ANY ancestor
-   (html, body, a layout wrapper) has dir="rtl" — even set
-   by a third-party script or CSS — the dynamically-mounted
-   textarea inherits RTL and types backwards.
-
-   The main textarea is immune because it is server/build-time
-   rendered before those scripts run, so the browser never
-   re-evaluates its inherited direction.
-
-   Fix strategy (three layers):
-   1. setAttribute('dir','ltr') — the HTML *attribute* (not just
-      the style property) breaks CSS cascade inheritance.
-   2. All relevant style properties set directly on the DOM node
-      so they cannot be overridden by any stylesheet.
-   3. A MutationObserver watches for any external script that tries
-      to flip the attribute back, and immediately reverts it.
------------------------------ */
 const LTRTextarea = React.forwardRef(
   ({ value, onChange, onKeyDown, placeholder, rows = 4, className = '', autoFocus = false, ...rest }, ref) => {
     const internalRef = useRef(null);
@@ -68,16 +40,8 @@ const LTRTextarea = React.forwardRef(
     useEffect(() => {
       const el = resolvedRef.current;
       if (!el) return;
-
-      // Set the HTML dir attribute directly on the DOM node.
-      // This is what actually breaks RTL inheritance from ancestors
-      // (html[dir="rtl"] or body[dir="rtl"]).
-      // We must NOT also watch 'style' in the MutationObserver — doing so
-      // causes an infinite loop: setProperty triggers the observer which
-      // calls setProperty again, freezing the textarea.
       el.setAttribute('dir', 'ltr');
 
-      // Only guard against external scripts flipping the dir attribute
       const observer = new MutationObserver((mutations) => {
         mutations.forEach((m) => {
           if (m.attributeName === 'dir' && el.getAttribute('dir') !== 'ltr') {
@@ -130,9 +94,7 @@ const LTRTextarea = React.forwardRef(
 );
 LTRTextarea.displayName = 'LTRTextarea';
 
-/* -----------------------------
-   Component
------------------------------ */
+//Component
 
 const CommentSection = ({ postId }) => {
   const [comments, setComments] = useState([]);
@@ -156,10 +118,6 @@ const CommentSection = ({ postId }) => {
   useEffect(() => {
     fetchComments();
   }, [postId]);
-
-  /* -----------------------------
-     Fetch Comments
-  ----------------------------- */
 
   const fetchComments = async () => {
     try {
@@ -212,10 +170,6 @@ const CommentSection = ({ postId }) => {
 
     return rootComments;
   };
-
-  /* -----------------------------
-     Reactions
-  ----------------------------- */
 
   const handleReaction = async (commentId, type) => {
     if (reacting === commentId) return;
@@ -293,10 +247,6 @@ const CommentSection = ({ postId }) => {
     setComments((prevComments) => updateCommentTree(prevComments));
   };
 
-  /* -----------------------------
-     Submit
-  ----------------------------- */
-
   const submitComment = async (payload) => {
     if (!payload.content.trim()) {
       alert('Please enter your comment');
@@ -351,10 +301,6 @@ const CommentSection = ({ postId }) => {
     setSubmitting(false);
   };
 
-  /* -----------------------------
-     Delete
-  ----------------------------- */
-
   const deleteComment = async (commentId) => {
     if (!window.confirm('Are you sure you want to delete this comment?')) return;
 
@@ -368,10 +314,6 @@ const CommentSection = ({ postId }) => {
     }
   };
 
-  /* -----------------------------
-     Helpers
-  ----------------------------- */
-
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleString('en-US', {
       year: 'numeric',
@@ -381,10 +323,6 @@ const CommentSection = ({ postId }) => {
       minute: '2-digit',
     });
   };
-
-  /* -----------------------------
-     CommentItem
-  ----------------------------- */
 
   const CommentItem = ({ comment, depth = 0, isReply = false }) => {
     const hasReplies = comment.replies && comment.replies.length > 0;
@@ -530,13 +468,7 @@ const CommentSection = ({ postId }) => {
             )}
           </div>
 
-          {/* ── Reply Form ─────────────────────────────────────────────
-              Key fix: We use the LTRTextarea component and key it to
-              `comment.id` so React always mounts a fresh element when
-              a different comment is being replied to. A fresh mount
-              means the browser has zero chance to inherit a stale RTL
-              direction from a previous instance.
-          ──────────────────────────────────────────────────────────── */}
+          {/*Reply Form */}
           {isReplying && (
             <div className="mt-3" dir="ltr" style={{ direction: 'ltr' }}>
               <p className="text-xs text-gray-500 mb-1">
@@ -599,9 +531,7 @@ const CommentSection = ({ postId }) => {
     );
   };
 
-  /* -----------------------------
-     Main Render
-  ----------------------------- */
+  //Main Render
 
   const totalCommentCount = comments.reduce(
     (acc, comment) => acc + 1 + (comment.replies ? comment.replies.length : 0),
@@ -646,7 +576,7 @@ const CommentSection = ({ postId }) => {
           />
         </div>
 
-        {/* Main comment textarea also uses LTRTextarea for consistency */}
+        {/* Main comment textarea */}
         <LTRTextarea
           rows={4}
           value={formData.content}

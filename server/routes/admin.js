@@ -7,26 +7,25 @@ import sanitizeHtml from 'sanitize-html';
 
 const router = express.Router();
 
-// Protect all admin routes
 router.use(authenticate);
 
-// -------------------- DASHBOARD --------------------
+//  DASHBOARD
 router.get('/dashboard', async (req, res) => {
   try {
     const [postsCount] = await pool.execute('SELECT COUNT(*) as count FROM posts');
     const [categoriesCount] = await pool.execute('SELECT COUNT(*) as count FROM categories');
     const [commentsCount] = await pool.execute('SELECT COUNT(*) as count FROM comments');
     const [reactionsCount] = await pool.execute('SELECT COUNT(*) as count FROM reactions');
-    
+
     const [recentPosts] = await pool.execute(`
-      SELECT p.*, c.name as category_name 
-      FROM posts p 
-      LEFT JOIN categories c ON p.category_id = c.id 
+      SELECT p.*, c.name as category_name
+      FROM posts p
+      LEFT JOIN categories c ON p.category_id = c.id
       ORDER BY p.created_at DESC
       LIMIT 1000
     `);
 
-    // ADD SEO FIELDS TO DASHBOARD RESPONSE
+    // SEO FIELDS TO DASHBOARD RESPONSE
     const postsWithSeo = recentPosts.map(post => ({
       ...post,
       tags: typeof post.tags === 'string' ? JSON.parse(post.tags) : post.tags || []
@@ -40,7 +39,7 @@ router.get('/dashboard', async (req, res) => {
         totalReactions: reactionsCount[0].count,
       },
       posts: postsWithSeo,
-      pagination:{ 
+      pagination:{
         currentPage: 1,
         totalPages: 1,
         totalPages: postsCount[0].count
@@ -53,7 +52,7 @@ router.get('/dashboard', async (req, res) => {
   }
 });
 
-// -------------------- POSTS --------------------
+//  POSTS
 
 // Get all posts
 router.get('/posts', async (req, res) => {
@@ -63,7 +62,7 @@ router.get('/posts', async (req, res) => {
     const offset = (page - 1) * limit;
 
     const [posts] = await pool.execute(`
-      SELECT p.*, 
+      SELECT p.*,
              p.meta_title, p.meta_description, p.keywords,
              p.og_title, p.og_description, p.twitter_title, p.twitter_description,
              c.name as category_name, a.name as author_name
@@ -101,7 +100,7 @@ router.get('/posts', async (req, res) => {
 router.get('/posts/:id', async (req, res) => {
   try {
     const [posts] = await pool.execute(`
-      SELECT p.*, 
+      SELECT p.*,
              p.meta_title, p.meta_description, p.keywords,
              p.og_title, p.og_description, p.twitter_title, p.twitter_description,
              c.name as category_name
@@ -111,13 +110,13 @@ router.get('/posts/:id', async (req, res) => {
     `, [req.params.id]);
 
     if (!posts.length) return res.status(404).json({ error: 'Post not found' });
-    
+
     // Parse tags
     const post = {
       ...posts[0],
       tags: typeof posts[0].tags === 'string' ? JSON.parse(posts[0].tags) : posts[0].tags || []
     };
-    
+
     res.json(post);
   } catch (error) {
     process.env.NODE_ENV === 'development' &&
@@ -129,12 +128,12 @@ router.get('/posts/:id', async (req, res) => {
 // Create post - UPDATED WITH SEO FIELDS
 router.post('/posts', parser.single('featured_image'), async (req, res) => {
   try {
-    const { 
-      title, slug, excerpt, content, category_id, 
+    const {
+      title, slug, excerpt, content, category_id,
       meta_title, meta_description, keywords,
       og_title, og_description, twitter_title, twitter_description,
       fb_title, fb_description, twitter_image, fb_image,
-      tags, status = 'draft' 
+      tags, status = 'draft'
     } = req.body;
 
     // Debug logging
@@ -161,7 +160,7 @@ router.post('/posts', parser.single('featured_image'), async (req, res) => {
     // Get default author
     const [authors] = await pool.execute('SELECT id FROM authors LIMIT 1');
     const author_id = authors[0]?.id;
-    
+
     if (!author_id) {
       process.env.NODE_ENV !== 'production' &&
       console.error('No author found in database');
@@ -195,7 +194,7 @@ router.post('/posts', parser.single('featured_image'), async (req, res) => {
         }
       } catch (e) {
         process.env.NODE_ENV !== 'production' &&
-        console.warn('⚠️ Tag parsing failed, using as is:', e.message);
+        console.warn('Tag parsing failed, using as is:', e.message);
         parsedTags = [tags];
       }
     }
@@ -245,14 +244,14 @@ router.post('/posts', parser.single('featured_image'), async (req, res) => {
 
     // INSERT QUERY TABLE STRUCTURE
     const [result] = await pool.execute(`
-      INSERT INTO posts 
-      (title, slug, excerpt, content, author_id, category_id, featured_image, 
+      INSERT INTO posts
+      (title, slug, excerpt, content, author_id, category_id, featured_image,
        meta_title, meta_description, keywords,
        og_title, og_description, twitter_title, twitter_description,
        twitter_image, fb_title, fb_description, fb_image,
        tags, status, view_count, published_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 
-              CASE WHEN ? = 'published' THEN NOW() ELSE NULL END, 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+              CASE WHEN ? = 'published' THEN NOW() ELSE NULL END,
               NOW(), NOW())
     `, [
       safeValues.title,
@@ -276,19 +275,19 @@ router.post('/posts', parser.single('featured_image'), async (req, res) => {
       safeValues.tags,
       safeValues.status,
       safeValues.view_count,
-      safeValues.status  // For published_at conditional
+      safeValues.status
     ]);
     process.env.NODE_ENV !== 'production' &&
     console.log(`Post created with ID: ${result.insertId}`);
     // Fetch the created post with joins
     const [newPost] = await pool.execute(`
-      SELECT p.*, 
-             c.name as category_name, 
+      SELECT p.*,
+             c.name as category_name,
              c.slug as category_slug,
              a.name as author_name,
              a.email as author_email
-      FROM posts p 
-      LEFT JOIN categories c ON p.category_id = c.id 
+      FROM posts p
+      LEFT JOIN categories c ON p.category_id = c.id
       LEFT JOIN authors a ON p.author_id = a.id
       WHERE p.id = ?
     `, [result.insertId]);
@@ -322,7 +321,7 @@ router.post('/posts', parser.single('featured_image'), async (req, res) => {
   } catch (error) {
     process.env.NODE_ENV !== 'production' &&
     console.error('Error creating post:', error);
-    
+
     // Enhanced error handling
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({
@@ -344,7 +343,7 @@ router.post('/posts', parser.single('featured_image'), async (req, res) => {
       });
     }
 
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to create post',
       details: process.env.NODE_ENV === 'development' ? error.message : undefined,
       stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
@@ -355,12 +354,12 @@ router.post('/posts', parser.single('featured_image'), async (req, res) => {
 // Update post
 router.put('/posts/:id', parser.single('featured_image'), async (req, res) => {
   try {
-    const { 
-      title, slug, excerpt, content, category_id, 
+    const {
+      title, slug, excerpt, content, category_id,
       meta_title, meta_description, keywords,
       og_title, og_description, twitter_title, twitter_description,
       fb_title, fb_description, twitter_image, fb_image,
-      tags, status, existing_featured_image 
+      tags, status, existing_featured_image
     } = req.body;
     process.env.NODE_ENV !== 'production' &&
     console.log('Updating post ID:', req.params.id);
@@ -370,7 +369,7 @@ router.put('/posts/:id', parser.single('featured_image'), async (req, res) => {
     if (!existingPosts.length) {
       return res.status(404).json({ error: 'Post not found' });
     }
-    
+
     const existingPost = existingPosts[0];
     const wasJustPublished = existingPost.status !== "published" && status === "published";
 
@@ -400,7 +399,7 @@ router.put('/posts/:id', parser.single('featured_image'), async (req, res) => {
     } else {
       parsedTags = typeof existingPost.tags === 'string' ? JSON.parse(existingPost.tags) : existingPost.tags || [];
     }
-    const cleanContent = content 
+    const cleanContent = content
     ? sanitizeHtml(content, {
         allowedTags: [
           'p', 'b', 'i', 'em', 'strong', 'a', 'ul', 'ol', 'li',
@@ -438,7 +437,7 @@ router.put('/posts/:id', parser.single('featured_image'), async (req, res) => {
       status: status || existingPost.status
     };
     await pool.execute(`
-      UPDATE posts 
+      UPDATE posts
       SET title = ?, slug = ?, excerpt = ?, content = ?, category_id = ?,
           featured_image = ?, meta_title = ?, meta_description = ?, keywords = ?,
           og_title = ?, og_description = ?, twitter_title = ?, twitter_description = ?,
@@ -470,8 +469,8 @@ router.put('/posts/:id', parser.single('featured_image'), async (req, res) => {
 
     // Fetch updated post
     const [updatedPost] = await pool.execute(`
-      SELECT p.*, c.name as category_name 
-      FROM posts p 
+      SELECT p.*, c.name as category_name
+      FROM posts p
       LEFT JOIN categories c ON p.category_id = c.id
       WHERE p.id = ?
     `, [req.params.id]);
@@ -496,7 +495,7 @@ router.put('/posts/:id', parser.single('featured_image'), async (req, res) => {
   } catch (error) {
     process.env.NODE_ENV === 'development' &&
     console.error('Error updating post:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to update post',
       details: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
@@ -515,7 +514,7 @@ router.delete('/posts/:id', async (req, res) => {
   }
 });
 
-// -------------------- CATEGORIES --------------------
+//  CATEGORIES
 router.get('/categories', async (req, res) => {
   try {
     const [categories] = await pool.execute('SELECT * FROM categories ORDER BY name');
@@ -548,7 +547,7 @@ router.get('/comments', async (req, res) => {
       LEFT JOIN posts p ON c.post_id = p.id
       ORDER BY c.created_at DESC
     `);
-    
+
     res.json(comments);
   } catch (error) {
     process.env.NODE_ENV === 'development' &&
@@ -561,12 +560,12 @@ router.get('/comments', async (req, res) => {
 router.put('/comments/:id', async (req, res) => {
   try {
     const { approved, status } = req.body;
-    
+
     // Check what columns exist
     const [columns] = await pool.execute('SHOW COLUMNS FROM comments');
     const hasApproved = columns.some(col => col.Field === 'approved');
     const hasStatus = columns.some(col => col.Field === 'status');
-    
+
     if (hasApproved && approved !== undefined) {
       await pool.execute('UPDATE comments SET approved = ? WHERE id = ?', [approved, req.params.id]);
     } else if (hasStatus && status) {
@@ -574,7 +573,7 @@ router.put('/comments/:id', async (req, res) => {
     } else {
       await pool.execute('UPDATE comments SET approved = ? WHERE id = ?', [approved || 1, req.params.id]);
     }
-    
+
     res.json({ message: 'Comment updated successfully' });
   } catch (error) {
     process.env.NODE_ENV === 'development' &&

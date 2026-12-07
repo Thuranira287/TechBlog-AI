@@ -13,7 +13,7 @@ const SearchPage = () => {
 
   // Get raw query from URL
   const rawQuery = searchParams.get('q')?.trim() || ''
-  
+
   // Clean the query
   const query = rawQuery.replace(/^#/, '').trim()
 
@@ -33,12 +33,11 @@ const SearchPage = () => {
       try {
         setLoading(true)
         setError(null)
-        
-        // Log the search query for debugging
+
         if (process.env.NODE_ENV === 'development') {
           console.log(`Searching for: "${searchQuery}" (page ${page})`)
         }
-        
+
         const { data } = await blogAPI.searchPosts(searchQuery, page, PAGE_SIZE)
 
         const newPosts = data?.posts || []
@@ -81,14 +80,12 @@ const SearchPage = () => {
     }
   }, [rawQuery, query, fetchSearchResults])
 
-  // Handle search submit
   const handleSearchSubmit = e => {
     e.preventDefault()
     const trimmed = searchTerm.trim()
 
     if (!trimmed) return
 
-    // Keep the original input
     navigate(`/search?q=${encodeURIComponent(trimmed)}`)
   }
 
@@ -97,8 +94,6 @@ const SearchPage = () => {
       fetchSearchResults(query, currentPage + 1)
     }
   }
-
-  // Determine if this is a tag search
   const isTagSearch = rawQuery.startsWith('#')
 
   return (
@@ -203,7 +198,7 @@ const SearchPage = () => {
               No {isTagSearch ? 'posts with this tag' : 'posts found'}
             </h3>
             <p className="text-gray-600">
-              {isTagSearch 
+              {isTagSearch
                 ? 'Try browsing other tags or search for something else.'
                 : 'Try different keywords or browse categories.'}
             </p>

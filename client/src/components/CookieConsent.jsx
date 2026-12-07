@@ -21,8 +21,8 @@ const deleteCookie = (name) => {
   document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
 };
 
-export default function CookieConsent({ 
-  onAccept = () => {}, 
+export default function CookieConsent({
+  onAccept = () => {},
   onDecline = () => {}
 }) {
   const [visible, setVisible] = useState(false);
@@ -41,52 +41,42 @@ export default function CookieConsent({
   }, []);
 
   useEffect(() => {
-    // Check for existing cookie consent
     const consentStatus = getCookie('techblog_consent_status');
     const consentExpiry = getCookie('techblog_consent_expiry');
     const now = Date.now();
 
-    // Check if consent has expired (30 days)
     if (consentExpiry && now > parseInt(consentExpiry)) {
-      // Clear expired cookies
       deleteCookie('techblog_consent_status');
       deleteCookie('techblog_consent_expiry');
       deleteCookie('techblog_analytics_consent');
       deleteCookie('techblog_ads_consent');
-      
-      // Also clear service cookies
       clearServiceCookies();
     }
 
-    // Show banner if no consent or expired
     if (!consentStatus) {
       showBanner(10000);
     }
   }, []);
 
-  // Clear Google Analytics and AdSense cookies
+  //Google Analytics and AdSense cookies
   const clearServiceCookies = () => {
     document.cookie.split(";").forEach(cookie => {
       const cookieName = cookie.split("=")[0].trim();
-      // Analytics cookies
       if (cookieName.includes('_ga') || cookieName.includes('_gid')) {
         deleteCookie(cookieName);
       }
-      // AdSense cookies
       if (cookieName === 'NID' || cookieName === 'IDE') {
         deleteCookie(cookieName);
       }
     });
   };
 
-  // Auto-focus the banner when it becomes visible
   useEffect(() => {
     if (visible && bannerRef.current) {
       bannerRef.current.focus();
     }
   }, [visible]);
 
-  // Trap focus inside the banner while visible
   useEffect(() => {
     if (!visible) return;
 
@@ -116,29 +106,27 @@ export default function CookieConsent({
 
   const handleAccept = () => {
     const expiryDate = Date.now() + 30 * 24 * 60 * 60 * 1000;
-    
-    // Save consent in cookies
+
+    // Save consent
     setCookie('techblog_consent_status', 'accepted');
     setCookie('techblog_consent_expiry', expiryDate.toString());
     setCookie('techblog_analytics_consent', 'true');
     setCookie('techblog_ads_consent', 'true');
-    
+
     setVisible(false);
     onAccept({ analytics: true, ads: true });
   };
 
   const handleDecline = () => {
     const expiryDate = Date.now() + 30 * 24 * 60 * 60 * 1000;
-    
-    // Save declined status in cookies
+
+    // Save declined
     setCookie('techblog_consent_status', 'declined');
     setCookie('techblog_consent_expiry', expiryDate.toString());
     setCookie('techblog_analytics_consent', 'false');
     setCookie('techblog_ads_consent', 'false');
-    
-    // Clear service cookies
     clearServiceCookies();
-    
+
     setVisible(false);
     onDecline({ analytics: false, ads: false });
   };
@@ -150,28 +138,26 @@ export default function CookieConsent({
 
   const handleCustomizeSave = ({ analytics, ads }) => {
     const expiryDate = Date.now() + 30 * 24 * 60 * 60 * 1000;
-    
-    // Save customized preferences in cookies
+
+    //customized preferences in cookies
     setCookie('techblog_consent_status', 'customized');
     setCookie('techblog_consent_expiry', expiryDate.toString());
     setCookie('techblog_analytics_consent', analytics.toString());
     setCookie('techblog_ads_consent', ads.toString());
-    
-    // Clear cookies for declined services
+
     if (!analytics || !ads) {
       clearServiceCookies();
     }
-    
+
     if (analytics || ads) {
       onAccept({ analytics, ads });
     } else {
       onDecline({ analytics, ads });
     }
-    
+
     setShowCustomizeModal(false);
   };
 
-  // Dismiss on backdrop click (mobile)
   const handleBackdropClick = (e) => {
     if (e.target === e.currentTarget) {
       handleDecline();
@@ -187,7 +173,7 @@ export default function CookieConsent({
           onClick={handleBackdropClick}
           aria-hidden="true"
         >
-          {/* Backdrop - clickable on mobile to dismiss */}
+          {/* Backdrop */}
           <div className="fixed inset-0 bg-black opacity-20 sm:hidden" />
 
           {/* Banner */}

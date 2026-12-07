@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { blogAPI } from '../../api/client';
-import { 
-  CheckCircle, XCircle, Trash2, Eye, Search, 
+import {
+  CheckCircle, XCircle, Trash2, Eye, Search,
   Filter, RefreshCw, MessageSquare, ChevronLeft, ChevronRight,
   User, Mail, Calendar, FileText
 } from 'lucide-react';
@@ -33,7 +33,7 @@ const CommentsPage = () => {
       setLoading(true);
       setError(null);
       const response = await blogAPI.getAdminComments();
-      
+
       if (response.data) {
         setComments(response.data);
         setTotalPages(Math.ceil(response.data.length / itemsPerPage));
@@ -55,7 +55,7 @@ const CommentsPage = () => {
     // Apply search filter
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
-      filtered = filtered.filter(comment => 
+      filtered = filtered.filter(comment =>
         comment.author_name?.toLowerCase().includes(term) ||
         comment.author_email?.toLowerCase().includes(term) ||
         comment.content?.toLowerCase().includes(term) ||
@@ -65,15 +65,15 @@ const CommentsPage = () => {
 
     // Apply status filter
     if (filter === 'pending') {
-      filtered = filtered.filter(comment => 
+      filtered = filtered.filter(comment =>
         !comment.approved && (!comment.status || comment.status === 'pending')
       );
     } else if (filter === 'approved') {
-      filtered = filtered.filter(comment => 
+      filtered = filtered.filter(comment =>
         comment.approved || comment.status === 'approved'
       );
     } else if (filter === 'rejected') {
-      filtered = filtered.filter(comment => 
+      filtered = filtered.filter(comment =>
         comment.status === 'rejected' || comment.status === 'spam'
       );
     }
@@ -85,25 +85,25 @@ const CommentsPage = () => {
   const handleBulkApprove = async () => {
     const pendingComments = comments
       .filter(c => !c.approved && (!c.status || c.status === 'pending'));
-    
+
     if (pendingComments.length === 0) {
       alert('No pending comments to approve');
       return;
     }
-    
+
     if (!window.confirm(`Approve ${pendingComments.length} pending comments?`)) {
       return;
     }
-    
+
     try {
       setBulkProcessing(true);
       let successCount = 0;
       let failCount = 0;
-      
+
       // Approve each comment one by one
-      for (const comment of pendingComments.slice(0, 50)) { // Limit to 50 to avoid overwhelming
+      for (const comment of pendingComments.slice(0, 50)) {
         try {
-          await blogAPI.updateAdminComment(comment.id, { 
+          await blogAPI.updateAdminComment(comment.id, {
             approved: 1,
             status: 'approved'
           });
@@ -114,16 +114,16 @@ const CommentsPage = () => {
           console.error(`Failed to approve comment ${comment.id}:`, error);
         }
       }
-      
+
       // Refresh comments after bulk operation
       await fetchComments();
-      
+
       if (failCount > 0) {
         alert(`Approved ${successCount} comments. Failed to approve ${failCount} comments.`);
       } else {
         alert(`Successfully approved ${successCount} comments`);
       }
-      
+
     } catch (error) {
       console.error('Error in bulk approve:', error);
       alert('Failed to approve comments: ' + error.message);
@@ -136,23 +136,23 @@ const CommentsPage = () => {
   const handleBulkDeleteSpam = async () => {
     const spamComments = comments
       .filter(c => c.status === 'spam' || c.status === 'rejected');
-    
+
     if (spamComments.length === 0) {
       alert('No spam comments to delete');
       return;
     }
-    
+
     if (!window.confirm(`Delete ${spamComments.length} spam/rejected comments? This action cannot be undone.`)) {
       return;
     }
-    
+
     try {
       setBulkProcessing(true);
       let successCount = 0;
       let failCount = 0;
-      
+
       // Delete each comment one by one
-      for (const comment of spamComments.slice(0, 50)) { // Limit to 50
+      for (const comment of spamComments.slice(0, 50)) {
         try {
           await blogAPI.deleteAdminComment(comment.id);
           successCount++;
@@ -162,16 +162,16 @@ const CommentsPage = () => {
           console.error(`Failed to delete comment ${comment.id}:`, error);
         }
       }
-      
+
       // Refresh comments after bulk operation
       await fetchComments();
-      
+
       if (failCount > 0) {
         alert(`Deleted ${successCount} comments. Failed to delete ${failCount} comments.`);
       } else {
         alert(`Successfully deleted ${successCount} spam comments`);
       }
-      
+
     } catch (error) {
       console.error('Error in bulk delete:', error);
       alert('Failed to delete spam comments: ' + error.message);
@@ -182,29 +182,29 @@ const CommentsPage = () => {
 
   // Bulk mark as spam
   const handleBulkMarkAsSpam = async () => {
-    const nonSpamComments = comments.filter(c => 
-      c.status !== 'spam' && 
-      c.status !== 'rejected' && 
+    const nonSpamComments = comments.filter(c =>
+      c.status !== 'spam' &&
+      c.status !== 'rejected' &&
       !c.approved
     );
-    
+
     if (nonSpamComments.length === 0) {
       alert('No non-spam comments to mark');
       return;
     }
-    
+
     if (!window.confirm(`Mark ${nonSpamComments.length} comments as spam?`)) {
       return;
     }
-    
+
     try {
       setBulkProcessing(true);
       let successCount = 0;
       let failCount = 0;
-      
+
       for (const comment of nonSpamComments.slice(0, 50)) {
         try {
-          await blogAPI.updateAdminComment(comment.id, { 
+          await blogAPI.updateAdminComment(comment.id, {
             status: 'spam',
             approved: 0
           });
@@ -214,15 +214,15 @@ const CommentsPage = () => {
           console.error(`Failed to mark comment ${comment.id} as spam:`, error);
         }
       }
-      
+
       await fetchComments();
-      
+
       if (failCount > 0) {
         alert(`Marked ${successCount} comments as spam. Failed to mark ${failCount} comments.`);
       } else {
         alert(`Successfully marked ${successCount} comments as spam`);
       }
-      
+
     } catch (error) {
       console.error('Error in bulk mark as spam:', error);
       alert('Failed to mark comments as spam: ' + error.message);
@@ -233,20 +233,20 @@ const CommentsPage = () => {
 
   const handleApproveComment = async (commentId) => {
     if (!window.confirm('Are you sure you want to approve this comment?')) return;
-    
+
     try {
       setModeratingId(commentId);
       await blogAPI.updateAdminComment(commentId, { approved: 1, status:'approved'});
-      
+
       // Update local state
-      setComments(prev => 
-        prev.map(comment => 
-          comment.id === commentId 
+      setComments(prev =>
+        prev.map(comment =>
+          comment.id === commentId
             ? { ...comment, approved: 1, status: 'approved' }
             : comment
         )
       );
-      
+
     } catch (error) {
       console.error('Error approving comment:', error);
       alert('Failed to approve comment: ' + error.message);
@@ -257,20 +257,20 @@ const CommentsPage = () => {
 
   const handleRejectComment = async (commentId) => {
     if (!window.confirm('Are you sure you want to reject this comment?')) return;
-    
+
     try {
       setModeratingId(commentId);
       await blogAPI.updateAdminComment(commentId, { status: 'rejected' });
-      
+
       // Update local state
-      setComments(prev => 
-        prev.map(comment => 
-          comment.id === commentId 
+      setComments(prev =>
+        prev.map(comment =>
+          comment.id === commentId
             ? { ...comment, approved: 0, status: 'rejected' }
             : comment
         )
       );
-      
+
     } catch (error) {
       console.error('Error rejecting comment:', error);
       alert('Failed to reject comment: ' + error.message);
@@ -281,14 +281,14 @@ const CommentsPage = () => {
 
   const handleDeleteComment = async (commentId) => {
     if (!window.confirm('Are you sure you want to delete this comment permanently?')) return;
-    
+
     try {
       setModeratingId(commentId);
       await blogAPI.deleteAdminComment(commentId);
-      
+
       // Remove from local state
       setComments(prev => prev.filter(comment => comment.id !== commentId));
-      
+
     } catch (error) {
       console.error('Error deleting comment:', error);
       alert('Failed to delete comment: ' + error.message);
@@ -299,20 +299,20 @@ const CommentsPage = () => {
 
   const handleMarkAsSpam = async (commentId) => {
     if (!window.confirm('Mark this comment as spam?')) return;
-    
+
     try {
       setModeratingId(commentId);
       await blogAPI.updateAdminComment(commentId, { status: 'spam', approved: 0 });
-      
+
       // Update local state
-      setComments(prev => 
-        prev.map(comment => 
-          comment.id === commentId 
+      setComments(prev =>
+        prev.map(comment =>
+          comment.id === commentId
             ? { ...comment, approved: 0, status: 'spam' }
             : comment
         )
       );
-      
+
     } catch (error) {
       console.error('Error marking as spam:', error);
       alert('Failed to mark as spam: ' + error.message);
@@ -515,7 +515,7 @@ const CommentsPage = () => {
               <CheckCircle className="w-4 h-4" />
               <span>Approve All Pending ({pendingCount})</span>
             </button>
-            
+
             <button
               onClick={handleBulkDeleteSpam}
               disabled={loading || bulkProcessing || spamCount === 0}
@@ -524,7 +524,7 @@ const CommentsPage = () => {
               <Trash2 className="w-4 h-4" />
               <span>Delete All Spam ({spamCount})</span>
             </button>
-            
+
             <button
               onClick={handleBulkMarkAsSpam}
               disabled={loading || bulkProcessing || nonSpamCount === 0}
@@ -534,7 +534,7 @@ const CommentsPage = () => {
               <span>Mark All as Spam ({nonSpamCount})</span>
             </button>
           </div>
-          
+
           {/* Progress indicator for bulk operations */}
           {bulkProcessing && (
             <div className="mt-4">
@@ -556,8 +556,8 @@ const CommentsPage = () => {
               <MessageSquare className="w-12 h-12 text-gray-400 mx-auto mb-4" />
               <p className="text-gray-500 text-lg">No comments found</p>
               <p className="text-gray-400 mt-2">
-                {searchTerm || filter !== 'all' 
-                  ? 'Try adjusting your search or filters' 
+                {searchTerm || filter !== 'all'
+                  ? 'Try adjusting your search or filters'
                   : 'No comments have been submitted yet'}
               </p>
             </div>
@@ -637,9 +637,9 @@ const CommentsPage = () => {
                                 {new Date(comment.created_at).toLocaleDateString()}
                               </p>
                               <p className="text-xs text-gray-500">
-                                {new Date(comment.created_at).toLocaleTimeString([], { 
-                                  hour: '2-digit', 
-                                  minute: '2-digit' 
+                                {new Date(comment.created_at).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit'
                                 })}
                               </p>
                             </div>
@@ -734,7 +734,7 @@ const CommentsPage = () => {
                             <span className="sr-only">Previous</span>
                             <ChevronLeft className="h-5 w-5" />
                           </button>
-                          
+
                           {/* Page numbers */}
                           {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
                             let pageNum;
@@ -747,7 +747,7 @@ const CommentsPage = () => {
                             } else {
                               pageNum = currentPage - 2 + i;
                             }
-                            
+
                             return (
                               <button
                                 key={pageNum}
@@ -763,7 +763,7 @@ const CommentsPage = () => {
                               </button>
                             );
                           })}
-                          
+
                           <button
                             onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                             disabled={currentPage === totalPages || bulkProcessing}

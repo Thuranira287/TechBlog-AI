@@ -5,17 +5,17 @@ import streamifier from 'streamifier';
 
 dotenv.config();
 
-// Cloudinary configuration
+// Cloudinary
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-// Multer setup (stores file in memory for streaming to Cloudinary)
+// Multer setup
 const parser = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB for high-quality logos
+  limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/svg+xml', 'image/webp', 'image/gif'];
     if (allowedMimeTypes.includes(file.mimetype)) {
@@ -26,16 +26,15 @@ const parser = multer({
   }
 });
 
-// Helper function to upload any buffer to Cloudinary with folder specification
 const uploadBufferToCloudinary = (fileBuffer, folder = 'techblogai/featured-images', options = {}) => {
   return new Promise((resolve, reject) => {
     const defaultOptions = {
       folder,
       transformation: [{ width: 1200, crop: 'limit', quality: 'auto' }],
     };
-    
+
     const uploadOptions = { ...defaultOptions, ...options };
-    
+
     const uploadStream = cloudinary.uploader.upload_stream(
       uploadOptions,
       (error, result) => {
@@ -47,11 +46,11 @@ const uploadBufferToCloudinary = (fileBuffer, folder = 'techblogai/featured-imag
   });
 };
 
-// Job/Company Logos Upload (optimized for logos)
+// Job/Company Logos Upload
 const uploadJobLogoToCloudinary = (fileBuffer, companyName = '') => {
   const sanitizedName = companyName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
   const folder = `techblogai/job-logos/${sanitizedName || 'general'}`;
-  
+
   return uploadBufferToCloudinary(fileBuffer, folder, {
     transformation: [
       { width: 400, height: 400, crop: 'pad', background: 'white' },
@@ -62,11 +61,11 @@ const uploadJobLogoToCloudinary = (fileBuffer, companyName = '') => {
   });
 };
 
-// Featured Images Upload (for blog posts)
+// Featured Images Upload
 const uploadFeaturedImageToCloudinary = (fileBuffer, postTitle = '') => {
   const sanitizedTitle = postTitle.substring(0, 50).replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
   const folder = 'techblogai/featured-images';
-  
+
   return uploadBufferToCloudinary(fileBuffer, folder, {
     transformation: [
       { width: 1200, height: 630, crop: 'fill', gravity: 'auto' },
@@ -104,11 +103,11 @@ const uploadGeneratedArticleImage = (fileBuffer, slug, { attempt = 1 } = {}) => 
   });
 };
 
-// Partner Logos Upload (for advertise page)
+// Partner Logos Upload
 const uploadPartnerLogoToCloudinary = (fileBuffer, partnerName = '') => {
   const sanitizedName = partnerName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
   const folder = 'techblogai/partner-logos';
-  
+
   return uploadBufferToCloudinary(fileBuffer, folder, {
     transformation: [
       { width: 300, height: 150, crop: 'scale', background: 'transparent' },
@@ -119,10 +118,10 @@ const uploadPartnerLogoToCloudinary = (fileBuffer, partnerName = '') => {
   });
 };
 
-// User Avatars Upload (for comments/authors)
+// User Avatars Upload
 const uploadAvatarToCloudinary = (fileBuffer, userId = '') => {
   const folder = 'techblogai/user-avatars';
-  
+
   return uploadBufferToCloudinary(fileBuffer, folder, {
     transformation: [
       { width: 200, height: 200, crop: 'thumb', gravity: 'face' },
@@ -133,10 +132,10 @@ const uploadAvatarToCloudinary = (fileBuffer, userId = '') => {
   });
 };
 
-// General Content Images (for post content)
+// General Content Images
 const uploadContentImageToCloudinary = (fileBuffer, postId = '') => {
   const folder = `techblogai/content-images/${postId || 'general'}`;
-  
+
   return uploadBufferToCloudinary(fileBuffer, folder, {
     transformation: [
       { width: 800, crop: 'limit' },
@@ -145,11 +144,11 @@ const uploadContentImageToCloudinary = (fileBuffer, postId = '') => {
   });
 };
 
-// Ad Banner Images (for advertising)
+// Ad Banner Images
 const uploadAdBannerToCloudinary = (fileBuffer, adName = '') => {
   const sanitizedName = adName.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
   const folder = 'techblogai/ad-banners';
-  
+
   return uploadBufferToCloudinary(fileBuffer, folder, {
     transformation: [
       { width: 728, height: 90, crop: 'fill', gravity: 'center' }, // Leaderboard
@@ -159,11 +158,11 @@ const uploadAdBannerToCloudinary = (fileBuffer, adName = '') => {
   });
 };
 
-// Document Upload (PDF, DOC - for media kits, resumes)
+// Document Upload
 const uploadDocumentToCloudinary = (fileBuffer, fileName = '', resourceType = 'raw') => {
   const sanitizedName = fileName.replace(/[^a-zA-Z0-9.-]/g, '-').toLowerCase();
   const folder = 'techblogai/documents';
-  
+
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
@@ -181,7 +180,7 @@ const uploadDocumentToCloudinary = (fileBuffer, fileName = '', resourceType = 'r
   });
 };
 
-// Delete image from Cloudinary
+// Delete image
 const deleteFromCloudinary = async (publicId, resourceType = 'image') => {
   try {
     const result = await cloudinary.uploader.destroy(publicId, {
@@ -195,11 +194,11 @@ const deleteFromCloudinary = async (publicId, resourceType = 'image') => {
   }
 };
 
-// Batch upload for multiple images
+// Batch upload
 const uploadMultipleToCloudinary = async (files, folder = 'techblogai/uploads', type = 'general') => {
   const uploadPromises = files.map((file, index) => {
     const options = {};
-    
+
     switch (type) {
       case 'job-logos':
         options.transformation = [{ width: 400, height: 400, crop: 'pad' }];
@@ -213,30 +212,29 @@ const uploadMultipleToCloudinary = async (files, folder = 'techblogai/uploads', 
       default:
         options.transformation = [{ width: 1024, crop: 'limit' }];
     }
-    
+
     return uploadBufferToCloudinary(file.buffer, `${folder}/${type}`, options);
   });
-  
+
   return Promise.all(uploadPromises);
 };
 
-// 10. Get Cloudinary URL with transformations
+//Cloudinary URL
 const getOptimizedUrl = (publicId, options = {}) => {
   const defaultOptions = {
     width: 800,
     quality: 'auto',
     format: 'auto'
   };
-  
+
   const finalOptions = { ...defaultOptions, ...options };
-  
+
   return cloudinary.url(publicId, {
     ...finalOptions,
     secure: true
   });
 };
 
-// Export all functions
 export {
   cloudinary,
   parser,

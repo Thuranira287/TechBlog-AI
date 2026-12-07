@@ -31,7 +31,6 @@ const Footer = () => {
     { id: 9, name: "MicroSoft", logo: MicroSoft },
   ]
 
-  // Duplicate for seamless animation
   const duplicatedLogos = [...partnerLogos, ...partnerLogos]
 
   return (
@@ -42,20 +41,20 @@ const Footer = () => {
           <div className="flex items-center justify-center mb-3">
             <h3 className="text-sm font-semibold text-gray-400 mr-3">Trusted by</h3>
           </div>
-          <div 
+          <div
             className="relative overflow-hidden"
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
           >
             <div className={`flex items-center ${isHovered ? 'paused' : 'animate-marquee'}`}>
               {duplicatedLogos.map((partner, index) => (
-                <div 
+                <div
                   key={`${partner.id}-${index}`}
                   className="flex flex-col items-center mx-6 min-w-[80px] group"
                 >
                   <div className="h-8 w-24 flex items-center justify-center mb-1 bg-gray-600/30 rounded-lg p-2 group-hover:bg-gray-600/50 transition-colors">
-                    <img 
-                      src={partner.logo} 
+                    <img
+                      src={partner.logo}
                       alt={partner.name}
                       className="h-4 object-contain group-hover:grayscale-0 transition-all duration-300"
                       width="80"
@@ -86,11 +85,11 @@ const Footer = () => {
                 {/* Logo container */}
                 <div className="relative w-14 h-14 sm:w-16 sm:h-16">
                   <div className="absolute inset-0 rounded-full border-3 border-blue-600 ring-3 ring-blue-100 ring-offset-1"></div>
-                  
+
                   {/* Logo image */}
-                  <img 
-                    src={TechBlogAI} 
-                    alt="TechBlog AI Logo" 
+                  <img
+                    src={TechBlogAI}
+                    alt="TechBlog AI Logo"
                     className="w-full h-full rounded-full object-cover p-1"
                     width="64"
                     height="64"
@@ -98,7 +97,7 @@ const Footer = () => {
                   />
                 </div>
               </div>
-              
+
               <div className="flex-1">
                 <span className="text-xl sm:text-2xl font-bold text-white block">
                   Tech<span className="text-blue-400">Blog</span> AI
@@ -116,7 +115,7 @@ const Footer = () => {
             <ul className="space-y-1.5">
               {categories.slice(0, 4).map((category) => (
                 <li key={category.id}>
-                  <Link 
+                  <Link
                     to={`/category/${category.slug}`}
                     className="text-gray-400 hover:text-white transition-colors text-xs"
                   >
@@ -158,8 +157,8 @@ const Footer = () => {
           <div>
             <h3 className="text-sm font-semibold mb-3 text-gray-300">Contact</h3>
             <div className="space-y-2">
-              <a 
-                href="mailto:contact@techblogai.com" 
+              <a
+                href="mailto:contact@techblogai.com"
                 className="text-blue-400 hover:underline text-xs flex items-center"
               >
                 <Mail className="w-3 h-3 mr-1.5" />

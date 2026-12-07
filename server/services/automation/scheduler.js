@@ -99,20 +99,24 @@ async function tickJobExpiration(pool) {
 
 export function startScheduler(pool) {
   if (process.env.AI_ARTICLE_AUTOMATION_ENABLED === 'true') {
-    const articleSchedule = process.env.AI_ARTICLE_CRON || '0 8,16 * * *'; // 8am and 4pm by default
+    const articleSchedule = process.env.AI_ARTICLE_CRON || '0 8,16 * * *';
     cron.schedule(articleSchedule, () => tickArticleAutomation(pool));
     console.log(`[Scheduler] Article automation scheduled: "${articleSchedule}"`);
   } else {
     console.log('[Scheduler] Article automation is disabled (AI_ARTICLE_AUTOMATION_ENABLED != true)');
   }
 
-  const jobDiscoverySchedule = process.env.JOB_DISCOVERY_CRON || '0 */3 * * *'; // every 3 hours by default
-  cron.schedule(jobDiscoverySchedule, () => tickJobDiscovery(pool));
-  console.log(`[Scheduler] Job discovery scheduled: "${jobDiscoverySchedule}"`);
+  if (process.env.JOB_AUTOMATION_ENABLED === 'true') {
+    const jobDiscoverySchedule = process.env.JOB_DISCOVERY_CRON || '0 */3 * * *';
+    cron.schedule(jobDiscoverySchedule, () => tickJobDiscovery(pool));
+    console.log(`[Scheduler] Job discovery scheduled: "${jobDiscoverySchedule}"`);
 
-  const jobExpirationSchedule = process.env.JOB_EXPIRATION_CRON || '0 */6 * * *';
-  cron.schedule(jobExpirationSchedule, () => tickJobExpiration(pool));
-  console.log(`[Scheduler] Job expiration scheduled: "${jobExpirationSchedule}"`);
+    const jobExpirationSchedule = process.env.JOB_EXPIRATION_CRON || '0 */6 * * *';
+    cron.schedule(jobExpirationSchedule, () => tickJobExpiration(pool));
+    console.log(`[Scheduler] Job expiration scheduled: "${jobExpirationSchedule}"`);
+  } else {
+    console.log('[Scheduler] Job automation is disabled (JOB_AUTOMATION_ENABLED != true)');
+  }
 }
 
 // Exposed

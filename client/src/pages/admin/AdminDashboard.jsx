@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { blogAPI } from '../../api/client';
-import { 
-  Plus, FileText, Folder, MessageSquare, Eye, Trash2, 
+import {
+  Plus, FileText, Folder, MessageSquare, Eye, Trash2,
   Users, CheckCircle, XCircle, MessageCircle, RefreshCw,
   Briefcase,
 } from 'lucide-react';
@@ -34,9 +34,9 @@ const AdminDashboard = () => {
       setLoading(true);
       setError(null);
       const response = await blogAPI.getAdminDashboard({ page: pageNum, limit: 50 });
-      
+
       process.env.NODE_ENV === 'development' && console.log('Dashboard Response:', response.data);
-      
+
       if (response.data) {
         setStats(response.data.stats || {
           totalPosts: 0,
@@ -44,9 +44,9 @@ const AdminDashboard = () => {
           totalComments: 0,
           pendingComments: 0
         });
-        
+
         const postsData = response.data.posts || [];
-        
+
         if (pageNum === 1) {
           setRecentPosts(postsData);
         } else {
@@ -79,13 +79,12 @@ const AdminDashboard = () => {
       const response = await blogAPI.getAdminComments();
 
       if (response.data) {
-        setRecentComments(response.data.slice(0, 5)); // Show only 5 most recent
-        
-        // Update stats with pending comments count
-        const pendingCount = response.data.filter(comment => 
+        setRecentComments(response.data.slice(0, 5));
+
+        const pendingCount = response.data.filter(comment =>
           !comment.approved && (!comment.status || comment.status === 'pending')
         ).length;
-        
+
         setStats(prev => ({
           ...prev,
           pendingComments: pendingCount,
@@ -128,22 +127,22 @@ const AdminDashboard = () => {
         { approved: 1,
           status: 'approved'
          });
-      
+
       // Update local state
-      setRecentComments(prev => 
-        prev.map(comment => 
-          comment.id === commentId 
+      setRecentComments(prev =>
+        prev.map(comment =>
+          comment.id === commentId
             ? { ...comment, approved: 1, status: 'approved' }
             : comment
         )
       );
-      
+
       // Update stats
       setStats(prev => ({
         ...prev,
         pendingComments: Math.max(0, prev.pendingComments - 1)
       }));
-      
+
     } catch (error) {
       process.env.NODE_ENV === 'development' && console.error('Error approving comment:', error);
       alert('Failed to approve comment: ' + error.message);
@@ -156,17 +155,13 @@ const AdminDashboard = () => {
     try {
       setModeratingCommentId(commentId);
       await blogAPI.deleteAdminComment(commentId);
-      
-      // Remove from local state
       setRecentComments(prev => prev.filter(comment => comment.id !== commentId));
-      
-      // Update stats
       setStats(prev => ({
         ...prev,
         totalComments: Math.max(0, prev.totalComments - 1),
         pendingComments: Math.max(0, prev.pendingComments - 1)
       }));
-      
+
     } catch (error) {
       process.env.NODE_ENV === 'development' && console.error('Error rejecting comment:', error);
       alert('Failed to reject comment: ' + error.message);
@@ -243,29 +238,29 @@ const AdminDashboard = () => {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard 
-            icon={<FileText className="w-6 h-6 text-blue-600" />} 
-            label="Total Posts" 
-            value={stats.totalPosts} 
-            bg="bg-blue-100" 
+          <StatCard
+            icon={<FileText className="w-6 h-6 text-blue-600" />}
+            label="Total Posts"
+            value={stats.totalPosts}
+            bg="bg-blue-100"
           />
-          <StatCard 
-            icon={<Folder className="w-6 h-6 text-green-600" />} 
-            label="Categories" 
-            value={stats.totalCategories} 
-            bg="bg-green-100" 
+          <StatCard
+            icon={<Folder className="w-6 h-6 text-green-600" />}
+            label="Categories"
+            value={stats.totalCategories}
+            bg="bg-green-100"
           />
-          <StatCard 
-            icon={<MessageSquare className="w-6 h-6 text-purple-600" />} 
-            label="Total Comments" 
-            value={stats.totalComments} 
-            bg="bg-purple-100" 
+          <StatCard
+            icon={<MessageSquare className="w-6 h-6 text-purple-600" />}
+            label="Total Comments"
+            value={stats.totalComments}
+            bg="bg-purple-100"
           />
-          <StatCard 
-            icon={<Users className="w-6 h-6 text-yellow-600" />} 
-            label="Pending Comments" 
-            value={stats.pendingComments} 
-            bg="bg-yellow-100" 
+          <StatCard
+            icon={<Users className="w-6 h-6 text-yellow-600" />}
+            label="Pending Comments"
+            value={stats.pendingComments}
+            bg="bg-yellow-100"
           />
         </div>
 
@@ -400,8 +395,8 @@ const AdminDashboard = () => {
                         </p>
                       </div>
                       <span className={`px-2 py-1 text-xs rounded-full flex-shrink-0 ${
-                        comment.approved || comment.status === 'approved' 
-                          ? 'bg-green-100 text-green-600' 
+                        comment.approved || comment.status === 'approved'
+                          ? 'bg-green-100 text-green-600'
                           : 'bg-yellow-100 text-yellow-600'
                       }`}>
                         {comment.approved || comment.status === 'approved' ? 'Approved' : 'Pending'}
@@ -448,11 +443,11 @@ const AdminDashboard = () => {
   );
 };
 
-/** ---------------- SMALL REUSABLE STAT CARD ---------------- */
+// REUSABLE STAT CARD
 const StatCard = ({ icon, label, value, bg }) => {
   // Ensure value is a valid number
   const displayValue = isNaN(value) || value === undefined || value === null ? 0 : value;
-  
+
   return (
     <div className="bg-white rounded-lg shadow p-6">
       <div className="flex items-center">

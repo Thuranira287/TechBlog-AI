@@ -25,7 +25,7 @@ const PostEditor = () => {
     status: 'draft',
     featured_image: null
   });
-  
+
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);
   const [imagePreview, setImagePreview] = useState('');
@@ -76,19 +76,19 @@ const PostEditor = () => {
 
   const handleSubmit = async (e) => {
   e.preventDefault();
-  
+
   // Validate required fields
   if (!formData.title || !formData.slug || !formData.content || !formData.category_id) {
     alert('Please fill in all required fields: Title, Slug, Content, and Category');
     return;
   }
-  
+
   setLoading(true);
 
   try {
     // Create FormData object
     const postData = new FormData();
-    
+
     // Append all text fields
     postData.append('title', formData.title || '');
     postData.append('slug', formData.slug || '');
@@ -103,19 +103,18 @@ const PostEditor = () => {
     postData.append('twitter_title', formData.twitter_title || formData.og_title || formData.meta_title || formData.title || '');
     postData.append('twitter_description', formData.twitter_description || formData.og_description || formData.meta_description || formData.excerpt || '');
     postData.append('status', formData.status || 'draft');
-    
-    // Handle tags - convert to JSON array string
-    const tagsArray = formData.tags 
+
+    // Handle tags
+    const tagsArray = formData.tags
       ? formData.tags.split(',').map(tag => tag.trim()).filter(tag => tag)
       : [];
     postData.append('tags', JSON.stringify(tagsArray));
-    
-    // Append featured image if it's a File object
+
     if (formData.featured_image instanceof File) {
       postData.append('featured_image', formData.featured_image);
     }
-    
-    // Debug: Log what's being sent
+
+    // Debug
     if (process.env.NODE_ENV !== 'production') {
     console.log(' FormData contents:');}
     for (let [key, value] of postData.entries()) {
@@ -125,7 +124,6 @@ const PostEditor = () => {
 
     let response;
     if (isEditing) {
-      // For editing, include existing image if available
       if (imagePreview && !imagePreview.startsWith('blob:')) {
         postData.append('existing_featured_image', imagePreview);
       }
@@ -140,7 +138,7 @@ const PostEditor = () => {
   } catch (error) {
     console.error('Error saving post:', error);
     console.error('Full error:', error);
-    
+
     let errorMessage = 'Error saving post. Please try again.';
     if (error.response?.data?.error) {
       errorMessage = error.response.data.error;
@@ -150,7 +148,7 @@ const PostEditor = () => {
     } else if (error.message) {
       errorMessage = error.message;
     }
-    
+
     alert(errorMessage);
   } finally {
     setLoading(false);
@@ -178,9 +176,9 @@ const PostEditor = () => {
     const newSlug = generateSlug(title);
     const newMetaTitle = title;
     const newMetaDescription = formData.excerpt;
-    
-    setFormData({ 
-      ...formData, 
+
+    setFormData({
+      ...formData,
       title: title,
       slug: newSlug,
       meta_title: formData.meta_title || newMetaTitle,
@@ -193,8 +191,8 @@ const PostEditor = () => {
   };
 
   const handleExcerptChange = (excerpt) => {
-    setFormData({ 
-      ...formData, 
+    setFormData({
+      ...formData,
       excerpt: excerpt,
       meta_description: formData.meta_description || excerpt,
       og_description: formData.og_description || excerpt,
@@ -300,7 +298,7 @@ const PostEditor = () => {
               <Eye className="w-5 h-5 text-blue-600" />
               <h2 className="text-lg font-medium text-gray-900">SEO Settings</h2>
             </div>
-            
+
             <div className="grid grid-cols-1 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700">
@@ -349,7 +347,7 @@ const PostEditor = () => {
                   <Facebook className="w-5 h-5 text-blue-500" />
                   <h3 className="text-md font-medium text-gray-900">Open Graph (Facebook/WhatsApp)</h3>
                 </div>
-                
+
                 <div className="grid grid-cols-1 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700">OG Title</label>
@@ -380,7 +378,7 @@ const PostEditor = () => {
                   <Twitter className="w-5 h-5 text-blue-400" />
                   <h3 className="text-md font-medium text-gray-900">Twitter Cards</h3>
                 </div>
-                
+
                 <div className="grid grid-cols-1 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Twitter Title</label>

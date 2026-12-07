@@ -1,13 +1,13 @@
 export default async (request, context) => {
   try {
     const url = new URL(request.url);
-    
+
     // Skip API routes
     if (url.pathname.startsWith('/api/')) {
       return context.next();
     }
 
-    // Only handle about page
+    //about page
     if (url.pathname !== '/about') {
       return context.next();
     }
@@ -15,24 +15,24 @@ export default async (request, context) => {
     console.log(`[Edge-About] Serving SSR`);
 
     try {
-      // Check cache first
+      // Check cache
       const cacheKey = 'about-page';
       const cache = await caches.open('about-cache');
       const cached = await cache.match(cacheKey);
-      
+
       if (cached) {
         console.log(`[Edge-About] Cache HIT`);
         return cached;
       }
 
-      // Fetch categories for Quick Links
+      // Fetch categories
       const categoriesRes = await fetch('https://techblogai-backend.onrender.com/api/categories', {
         headers: { "User-Agent": "TechBlogAI-Edge/1.0" }
       });
-      
+
       const categories = categoriesRes.ok ? await categoriesRes.json() : [];
 
-      // Get the SPA template
+      // Get SPA template
       const spaResponse = await fetch(new URL('/index.html', request.url));
       let html = await spaResponse.text();
 
@@ -174,7 +174,7 @@ function generateAboutSSR(categories) {
   // Generate categories HTML
   const categoriesHtml = categories.slice(0, 5).map(cat => `
     <li>
-      <a 
+      <a
         href="/category/${cat.slug}"
         class="flex items-center text-blue-600 hover:text-blue-700 hover:underline transition-colors"
       >
@@ -219,8 +219,8 @@ function generateAboutSSR(categories) {
                 <h2 class="text-3xl font-bold text-gray-900">Our Mission</h2>
               </div>
               <p class="text-lg text-gray-700 leading-relaxed">
-                We exist to move knowledge from theory into practice. Whether you're learning AI basics, 
-                preparing for a cybersecurity role, or building your first web app, TechBlog AI aims to 
+                We exist to move knowledge from theory into practice. Whether you're learning AI basics,
+                preparing for a cybersecurity role, or building your first web app, TechBlog AI aims to
                 provide clear, well-sourced, and actionable content that empowers you to succeed.
               </p>
             </div>
@@ -274,7 +274,7 @@ function generateAboutSSR(categories) {
                 <h2 class="text-3xl font-bold text-gray-900">How We Work</h2>
               </div>
               <p class="text-lg text-gray-700 leading-relaxed mb-6">
-                Articles are written, reviewed, and updated regularly. When facts or tools change, 
+                Articles are written, reviewed, and updated regularly. When facts or tools change,
                 we edit posts and maintain accuracy through continuous improvement.
               </p>
               <div class="bg-blue-50 rounded-xl p-6 border border-blue-100">
@@ -295,11 +295,11 @@ function generateAboutSSR(categories) {
             <div class="bg-gradient-to-br from-cyan-500 to-blue-600 rounded-2xl shadow-xl p-8 text-white">
               <h3 class="text-2xl font-bold mb-6">Get Involved</h3>
               <p class="mb-6 leading-relaxed">
-                Contribute ideas, request guides, or suggest corrections. We welcome feedback 
+                Contribute ideas, request guides, or suggest corrections. We welcome feedback
                 from students and professionals alike.
               </p>
-              <a 
-                href="mailto:contact@techblogai.com" 
+              <a
+                href="mailto:contact@techblogai.com"
                 class="inline-flex items-center justify-center w-full bg-white text-blue-600 hover:bg-gray-100 font-semibold py-3 px-6 rounded-lg transition duration-300 transform hover:-translate-y-1"
               >
                 Contact Us
@@ -322,7 +322,7 @@ function generateAboutSSR(categories) {
                     <div class="bg-green-500 h-2 rounded-full" style="width: 100%"></div>
                   </div>
                 </div>
-                
+
                 <div>
                   <div class="flex items-center justify-between mb-2">
                     <span class="text-gray-600">Monthly Updates</span>
@@ -332,7 +332,7 @@ function generateAboutSSR(categories) {
                     <div class="bg-blue-500 h-2 rounded-full" style="width: 90%"></div>
                   </div>
                 </div>
-                
+
                 <div>
                   <div class="flex items-center justify-between mb-2">
                     <span class="text-gray-600">Reader Satisfaction</span>
@@ -372,7 +372,7 @@ function generateAuthorBio() {
           <div class="relative flex-shrink-0">
             <div class="relative w-36 h-36 md:w-44 md:h-44">
               <div class="absolute inset-0 rounded-full border-4 border-blue-600 ring-4 ring-blue-100"></div>
-              <img 
+              <img
                 src="https://aitechblogs.netlify.app/author-avatar.jpg"
                 alt="Alexander Zachary"
                 class="w-full h-full rounded-full object-cover p-1"
@@ -387,8 +387,8 @@ function generateAuthorBio() {
             <h2 class="text-3xl md:text-4xl font-bold text-gray-900 mb-2">Alexander Zachary</h2>
             <p class="text-xl text-blue-600 font-medium mb-4">Senior AI & Full-Stack Developer</p>
             <p class="text-gray-700 text-lg leading-relaxed mb-6">
-              Computer Science graduate with over 5 years of professional experience in full-stack development 
-              and artificial intelligence. Founder of TechBlog AI, combining technical expertise with pedagogical 
+              Computer Science graduate with over 5 years of professional experience in full-stack development
+              and artificial intelligence. Founder of TechBlog AI, combining technical expertise with pedagogical
               clarity to create practical, accessible learning resources.
             </p>
             <div class="flex flex-wrap justify-center md:justify-start gap-4">

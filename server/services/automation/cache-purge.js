@@ -31,7 +31,6 @@ export async function purgeSsrCache({ slug, categorySlug, jobId } = {}) {
 
     return { success: true, ...(await response.json()) };
   } catch (error) {
-    // Never let a cache purge failure bubble up and fail a publish.
     console.warn('[CachePurge] Request failed (non-fatal):', error.message);
     return { success: false, error: error.message };
   }

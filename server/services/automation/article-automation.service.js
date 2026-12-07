@@ -45,7 +45,7 @@ async function acquireRunLock(pool, type, triggeredBy, triggeredByUserId) {
     [type]
   );
   if (running.length > 0) {
-    return null; // another run holds the lock; a run "running" for 30+
+    return null;
   }
 
   const [result] = await pool.execute(

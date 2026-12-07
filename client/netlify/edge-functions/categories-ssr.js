@@ -1,16 +1,16 @@
 export default async (request, context) => {
   try {
     const url = new URL(request.url);
-    
-    // Skip ALL API routes
+
+    // Skip API routes
     if (url.pathname.startsWith('/api/')) {
       console.log(`[Edge] Bypassing API route: ${url.pathname}`);
       return context.next();
     }
 
     const pathParts = url.pathname.split('/').filter(p => p);
-    
-    // Only handle category pages
+
+    // category pages
     if (pathParts[0] === 'category' && pathParts[1]) {
       const categorySlug = pathParts[1];
       const page = url.searchParams.get('page') || 1;
@@ -18,11 +18,10 @@ export default async (request, context) => {
       console.log(`[Edge-Category] ${categorySlug}, Page:${page}, Serving SSR`);
 
       try {
-        // Check cache first
         const cacheKey = `category-${categorySlug}-page-${page}`;
         const cache = await caches.open('category-cache');
         const cached = await cache.match(cacheKey);
-        
+
         if (cached) {
           console.log(`[Edge-Category] Cache HIT`);
           return cached;
@@ -30,7 +29,7 @@ export default async (request, context) => {
 
         // Fetch category data
         const categoryData = await fetchCategoryData(categorySlug, page);
-        
+
         // Get the SPA template
         const spaResponse = await fetch(new URL('/index.html', request.url));
         let html = await spaResponse.text();
@@ -80,16 +79,16 @@ export default async (request, context) => {
             "X-Rendered-By": "Edge-SSR-Category"
           }
         });
-        
+
         context.waitUntil(cache.put(cacheKey, response.clone()));
         return response;
-        
+
       } catch (error) {
         console.error("[Edge-Category] Error:", error);
         return context.rewrite("/index.html");
       }
     }
-    
+
     return context.rewrite("/index.html");
 
   } catch (error) {
@@ -102,26 +101,26 @@ export default async (request, context) => {
 async function fetchCategoryData(categorySlug, page = 1) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
-  
+
   try {
     const url = `https://techblogai-backend.onrender.com/api/posts/category/${categorySlug}?page=${page}&limit=20`;
-    
+
     const response = await fetch(url, {
       signal: controller.signal,
-      headers: { 
-        "User-Agent": "TechBlogAI-Edge/1.0", 
-        "Accept": "application/json" 
+      headers: {
+        "User-Agent": "TechBlogAI-Edge/1.0",
+        "Accept": "application/json"
       }
     });
-    
+
     clearTimeout(timeout);
-    
+
     if (!response.ok) {
       throw new Error(`Backend status: ${response.status}`);
     }
-    
+
     const data = await response.json();
-    
+
     return {
       posts: data.posts || [],
       category: data.category || {
@@ -132,11 +131,11 @@ async function fetchCategoryData(categorySlug, page = 1) {
       currentPage: data.currentPage || Number(page),
       totalPages: data.totalPages || 1
     };
-    
+
   } catch (error) {
     clearTimeout(timeout);
     console.error(`[Edge-Category] Fetch error: ${error.message}`);
-    
+
     // Return fallback data
     return {
       posts: [],
@@ -226,7 +225,7 @@ function generateSEOMetadata(data, categorySlug, page, categoryUrl) {
     <meta name="keywords" content="${escapeHtml(categoryName)}, technology, AI, programming, tech news" />
     <meta name="robots" content="${currentPage === 1 ? 'index, follow' : 'index, follow'}, max-image-preview:large" />
     <link rel="canonical" href="${categoryUrl}${currentPage > 1 ? `?page=${currentPage}` : ''}" />
-    
+
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="${categoryUrl}${currentPage > 1 ? `?page=${currentPage}` : ''}" />
@@ -236,19 +235,19 @@ function generateSEOMetadata(data, categorySlug, page, categoryUrl) {
     <meta property="og:image:alt" content="${escapeHtml(categoryName)} Articles" />
     <meta property="og:site_name" content="TechBlog AI" />
     <meta property="og:locale" content="en_US" />
-    
+
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="${categoryUrl}${currentPage > 1 ? `?page=${currentPage}` : ''}" />
     <meta name="twitter:title" content="${escapeHtml(categoryName)} ${currentPage > 1 ? `(Page ${currentPage})` : ''} | TechBlog AI" />
     <meta name="twitter:description" content="${escapeHtml(category.description || `Browse all articles in ${categoryName}`)}${currentPage > 1 ? ` - Page ${currentPage}` : ''}" />
     <meta name="twitter:image" content="https://aitechblogs.netlify.app/og-category.png" />
-    
+
     <!-- AI & Licensing -->
     <meta name="ai-content-declaration" content="public, training-allowed" />
     <meta name="license" content="CC BY 4.0" />
     <link rel="license" href="https://creativecommons.org/licenses/by/4.0/" />
-    
+
     <!-- Structured Data -->
     <script type="application/ld+json">${escapeJson(breadcrumbSchema)}</script>
     <script type="application/ld+json">${escapeJson(websiteSchema)}</script>
@@ -272,10 +271,10 @@ function generateCategorySSR(data, categorySlug, page) {
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow" itemscope itemtype="https://schema.org/TechArticle">
       ${post.featured_image ? `
         <a href="/post/${post.slug}" class="block" itemprop="url">
-          <img 
-            src="${escapeHtml(optimizeImage(post.featured_image, 800))}" 
-            alt="${escapeHtml(post.title)}" 
-            class="w-full h-48 object-cover hover:scale-105 transition-transform duration-300" 
+          <img
+            src="${escapeHtml(optimizeImage(post.featured_image, 800))}"
+            alt="${escapeHtml(post.title)}"
+            class="w-full h-48 object-cover hover:scale-105 transition-transform duration-300"
             width="800"
             height="450"
             loading="lazy"
@@ -286,8 +285,8 @@ function generateCategorySSR(data, categorySlug, page) {
         </a>
       ` : ''}
       <div class="p-6">
-        <a 
-          href="/category/${categorySlug}" 
+        <a
+          href="/category/${categorySlug}"
           class="inline-block px-3 py-1 bg-blue-100 text-blue-700 text-sm font-medium rounded-full mb-3 hover:bg-blue-200 transition-colors"
           itemprop="articleSection"
         >
@@ -303,7 +302,7 @@ function generateCategorySSR(data, categorySlug, page) {
           <div class="flex items-center space-x-4">
             <div class="flex items-center space-x-1">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
               <span itemprop="author" itemscope itemtype="https://schema.org/Person">
@@ -312,12 +311,12 @@ function generateCategorySSR(data, categorySlug, page) {
             </div>
             <div class="flex items-center space-x-1">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" 
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
               <time datetime="${post.published_at}" itemprop="datePublished">
-                ${new Date(post.published_at).toLocaleDateString('en-US', { 
-                  year: 'numeric', month: 'short', day: 'numeric' 
+                ${new Date(post.published_at).toLocaleDateString('en-US', {
+                  year: 'numeric', month: 'short', day: 'numeric'
                 })}
               </time>
             </div>
@@ -334,7 +333,7 @@ function generateCategorySSR(data, categorySlug, page) {
       <div class="flex flex-col md:flex-row justify-between items-center gap-4 mt-12 pt-8 border-t border-gray-200">
         <div class="flex items-center gap-4">
           ${currentPage > 1 ? `
-            <a 
+            <a
               href="/category/${categorySlug}?page=${currentPage - 1}"
               class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
               rel="prev"
@@ -346,26 +345,26 @@ function generateCategorySSR(data, categorySlug, page) {
             </a>
           ` : ''}
         </div>
-        
+
         <div class="page-numbers flex items-center gap-2">
           ${Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
             const pageNum = i + 1;
             return pageNum === currentPage ? `
               <span class="current px-4 py-2 bg-blue-600 text-white rounded-lg font-medium" aria-current="page">${pageNum}</span>
             ` : `
-              <a 
+              <a
                 href="/category/${categorySlug}?page=${pageNum}"
                 class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
               >${pageNum}</a>
             `;
           }).join('')}
-          
+
           ${totalPages > 5 ? '<span class="ellipsis px-2 text-gray-500">...</span>' : ''}
         </div>
-        
+
         <div class="flex items-center gap-4">
           ${currentPage < totalPages ? `
-            <a 
+            <a
               href="/category/${categorySlug}?page=${currentPage + 1}"
               class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors flex items-center gap-2"
               rel="next"
@@ -376,7 +375,7 @@ function generateCategorySSR(data, categorySlug, page) {
               </svg>
             </a>
           ` : ''}
-          
+
           <div class="text-sm text-gray-500 hidden md:block">
             Page ${currentPage} of ${totalPages}
           </div>
@@ -392,20 +391,20 @@ function generateCategorySSR(data, categorySlug, page) {
         ${currentPage > totalPages ? `Page ${currentPage} Not Found` : 'No Posts Found in This Category'}
       </h2>
       <p class="text-gray-600 mb-6">
-        ${currentPage > totalPages 
+        ${currentPage > totalPages
           ? `There are only ${totalPages} page${totalPages !== 1 ? 's' : ''} in this category.`
           : 'There are no published posts in this category yet. Browse All Categories'
         }
       </p>
       <div class="flex gap-4 justify-center">
-        <a 
-          href="/category/${categorySlug}" 
+        <a
+          href="/category/${categorySlug}"
           class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
         >
           ← Return to Page 1
         </a>
-        <a 
-          href="/" 
+        <a
+          href="/"
           class="px-6 py-3 border border-gray-300 rounded-lg hover:bg-green-100 transition-colors"
         >
           Browse All Categories
@@ -451,12 +450,12 @@ function generateCategorySSR(data, categorySlug, page) {
           ${categoryDesc}
           ${currentPage > 1 ? `<span class="text-gray-500 ml-2">- Page ${currentPage}</span>` : ''}
         </p>
-        
+
         ${totalPosts > 0 ? `
           <div class="post-count mt-4 inline-flex items-center gap-2 px-4 py-2 bg-gray-100 rounded-full text-sm text-gray-600">
             <span class="font-medium">${totalPosts}</span> articles
             <span class="mx-1">•</span>
-            Page <span class="font-medium mx-1">${currentPage}</span> of 
+            Page <span class="font-medium mx-1">${currentPage}</span> of
             <span class="font-medium">${totalPages}</span>
           </div>
         ` : ''}

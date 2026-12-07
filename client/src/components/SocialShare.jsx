@@ -25,7 +25,7 @@ const SocialShare = ({ job }) => {
     `${jobTitle} at ${companyName}`
   )}`;
 
-  // WhatsApp message — no emojis
+  // WhatsApp message
   const whatsappMessage = `JOB OPPORTUNITY
 
 ${jobTitle} at ${companyName}
