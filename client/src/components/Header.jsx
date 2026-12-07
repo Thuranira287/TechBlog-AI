@@ -1,8 +1,9 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Search, Menu, X, Lock, User, LogOut, ChevronDown, Briefcase } from 'lucide-react'
-import { useBlog } from '../context/BlogContext'
-import { useAuth } from '../context/ContextAuth'
+import { useBlog } from '../context/useBlog';
+import { useAuth } from '../context/useAuth';
+import { api } from '../api/client'
 import TechBlogAI from '../assets/TechBlogAI.jpg'
 
 const Header = () => {
@@ -19,6 +20,30 @@ const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [jobCount, setJobCount] = useState(0);
 
+  useEffect(() => {
+  let isMounted = true;
+
+  const fetchJobCount = async () => {
+    try {
+      const response = await api.get('/jobs/public/count');
+
+      if (isMounted && response.data?.success) {
+        setJobCount(Number(response.data.count) || 0);
+      }
+    } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error('Error fetching job count:', error);
+      }
+    }
+  };
+
+  fetchJobCount();
+
+  return () => {
+    isMounted = false;
+  };
+}, []);
+
   const handleSearch = (e) => {
     e.preventDefault()
     if (searchTerm.trim()) {
@@ -32,7 +57,7 @@ const Header = () => {
     e.preventDefault()
     const currentTime = new Date().getTime()
 
-    if (currentTime - lastClickTime < 1000) { // Within 1 second
+    if (currentTime - lastClickTime < 1000) {
       const newCount = clickCount + 1
       setClickCount(newCount)
 
@@ -53,36 +78,7 @@ const Header = () => {
     logout()
     setShowAdmin(false)
   }
-
-  const handleAdminAccess = () => {
-    if (isLoggedIn) {
-      navigate('/admin/dashboard')
-    } else {
-      navigate('/admin/login')
-    }
-    setIsMenuOpen(false)
-  }
-  const fetchCategories = async () => {
-    try {
-      const response = await api.get('/categories');
-      if (response.data.success) {
-        setCategories(response.data.data);
-      }
-    } catch (error) {
-      console.error('Error fetching categories:', error);
-    }
-  };
-  const fetchJobCount = async () => {
-    try {
-      const response = await api.get('/jobs/public/count');
-      if (response.data.success) {
-        setJobCount(response.data.count);
-      }
-    } catch (error) {
-      console.error('Error fetching job count:', error);
-    }
-  };
-
+ 
    return (
     <header className="bg-white shadow-sm border-b sticky top-0 z-50">
       <div className="container mx-auto px-4">

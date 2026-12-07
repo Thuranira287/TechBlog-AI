@@ -103,7 +103,7 @@ async function fetchCategoryData(categorySlug, page = 1) {
   const timeout = setTimeout(() => controller.abort(), 5000);
 
   try {
-    const url = `https://techblogai-backend.onrender.com/api/posts/category/${categorySlug}?page=${page}&limit=20`;
+    const url = `https://techblogai.onrender.com/api/posts/category/${categorySlug}?page=${page}&limit=20`;
 
     const response = await fetch(url, {
       signal: controller.signal,
@@ -154,10 +154,7 @@ async function fetchCategoryData(categorySlug, page = 1) {
 function generateSEOMetadata(data, categorySlug, page, categoryUrl) {
   const category = data.category || {};
   const categoryName = category.name || categorySlug.replace(/-/g, ' ');
-  const totalPosts = data.total || 0;
   const currentPage = data.currentPage || Number(page);
-  const totalPages = data.totalPages || 1;
-
   // Breadcrumb schema
   const breadcrumbSchema = {
     "@context": "https://schema.org",

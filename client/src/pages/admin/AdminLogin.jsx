@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { blogAPI } from '../../api/client';
-import { useAuth } from '../../context/ContextAuth';
-
+import { useAuth } from '../../context/useAuth';
 const AdminLogin = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);

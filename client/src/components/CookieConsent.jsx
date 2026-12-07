@@ -37,7 +37,12 @@ export default function CookieConsent({
 
   // Clear all timers on unmount
   useEffect(() => {
-    return () => timersRef.current.forEach(t => clearTimeout(t));
+    const timers = timersRef.current;
+
+    return () => {
+      timers.forEach(timer => clearTimeout(timer));
+      timers.length = 0;
+    };
   }, []);
 
   useEffect(() => {

@@ -47,7 +47,7 @@ const PublicDataset = () => {
         name: "JSON API Feed",
         encodingFormat: "application/json",
         contentUrl:
-          "https://techblogai-backend.onrender.com/api/ai/feed",
+          "https://techblogai.onrender.com/api/ai/feed",
       },
     ],
   };
@@ -69,14 +69,14 @@ const PublicDataset = () => {
     },
     {
       name: "JSON API Feed",
-      url: "https://techblogai-backend.onrender.com/api/ai/feed",
+      url: "https://techblogai.onrender.com/api/ai/feed",
       icon: FileJson,
       description: "Structured JSON data optimized for AI training",
       format: "JSON",
     },
     {
       name: "AI Sitemap",
-      url: "https://techblogai-backend.onrender.com/sitemap-ai.xml",
+      url: "https://techblogai.onrender.com/sitemap-ai.xml",
       icon: Database,
       description: "Specialized sitemap with enhanced AI metadata",
       format: "XML+AI",

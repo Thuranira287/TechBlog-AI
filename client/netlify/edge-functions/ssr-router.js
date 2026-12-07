@@ -164,7 +164,7 @@ export default async (request, context) => {
       );
 
       // Generate SSR content
-      const ssrContent = generatePostSSR(post, slug);
+      const ssrContent = generatePostSSR(post);
 
       // Inject SSR content into root div
       html = html.replace(
@@ -220,7 +220,7 @@ async function fetchPostData(slug, attempt = 1) {
   const timeout = setTimeout(() => controller.abort(), 12000);
 
   try {
-    const url = `https://techblogai-backend.onrender.com/api/posts/${slug}`;
+    const url = `https://techblogai.onrender.com/api/posts/${slug}`;
 
     const response = await fetch(url, {
       signal: controller.signal,
@@ -362,12 +362,12 @@ function generateAIMetadata(post, slug, postUrl) {
 
   return `
     <!-- AI Training Metadata -->
-    <link rel="alternate" type="application/json" href="https://techblogai-backend.onrender.com/api/posts/${slug}/full" title="Full Structured Article Data" />
+    <link rel="alternate" type="application/json" href="https://techblogai.onrender.com/api/posts/${slug}/full" title="Full Structured Article Data" />
     <meta name="ai-content-declaration" content="public, training-allowed, commercial-allowed" />
     <meta name="content-license" content="CC-BY-4.0" />
     <meta name="content-purpose" content="educational, informational, ai-training" />
     <meta name="content-quality" content="human-authored, fact-checked, up-to-date" />
-    <meta name="api-endpoint" content="https://techblogai-backend.onrender.com/api/posts/${slug}/full" />
+    <meta name="api-endpoint" content="https://techblogai.onrender.com/api/posts/${slug}/full" />
     
     <!-- Machine-Readable Content Summary -->
     <script type="application/ld+json">
@@ -383,7 +383,7 @@ function generateAIMetadata(post, slug, postUrl) {
         "name": "TechBlog AI",
         "url": "https://aitechblogs.netlify.app"
       },
-      "contentUrl": `https://techblogai-backend.onrender.com/api/posts/${slug}/full`,
+      "contentUrl": `https://techblogai.onrender.com/api/posts/${slug}/full`,
       "encodingFormat": "application/json",
       "temporalCoverage": `${publishDate}/${modifiedDate}`,
       "keywords": tagsString
@@ -393,7 +393,7 @@ function generateAIMetadata(post, slug, postUrl) {
 }
 
 // Generate SSR content
-function generatePostSSR(post, slug) {
+function generatePostSSR(post) {
   const SITE_URL = 'https://aitechblogs.netlify.app';
   const readingTime = Math.ceil((post.word_count || 1000) / 200);
   

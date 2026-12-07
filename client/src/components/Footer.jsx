@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useBlog } from '../context/BlogContext'
+import { useBlog } from '../context/useBlog';
 import { Mail, Facebook, Twitter, Linkedin, Instagram, Github } from "lucide-react";
 import DigitalOcean from "../assets/DigitalOcean.png";
 import CloudFlare from "../assets/CloudFlare.png";

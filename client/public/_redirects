@@ -1,9 +1,9 @@
 /site.webmanifest  /site.webmanifest  200
-/sitemap.xml     https://techblogai-backend.onrender.com/sitemap.xml    200
-/sitemap-ai.xml  https://techblogai-backend.onrender.com/sitemap-ai.xml  200
-/rss.xml  https://techblogai-backend.onrender.com/api/rss.xml  200
-/jobs-feed.xml  https://techblogai-backend.onrender.com/api/jobs-feed.xml  200
-/api/*    https://techblogai-backend.onrender.com/api/:splat  200
+/sitemap.xml     https://techblogai.onrender.com/sitemap.xml    200
+/sitemap-ai.xml  https://techblogai.onrender.com/sitemap-ai.xml  200
+/rss.xml  https://techblogai.onrender.com/api/rss.xml  200
+/jobs-feed.xml  https://techblogai.onrender.com/api/jobs-feed.xml  200
+/api/*    https://techblogai.onrender.com/api/:splat  200
 /robots.txt      /robots.txt      200
 
 # Real server-side 301s for the policy pages,

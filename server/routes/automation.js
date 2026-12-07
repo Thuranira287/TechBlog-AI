@@ -5,7 +5,6 @@ import { tickArticleAutomation, tickJobDiscovery, tickJobExpiration } from '../s
 import { isSafePublicUrl } from '../services/automation/utils.js';
 import { purgeSsrCache } from '../services/automation/cache-purge.js';
 import { generateFeaturedImage } from '../services/automation/image-pipeline.service.js';
-import { deleteFromCloudinary } from '../config/cloudinary.js';
 
 const router = express.Router();
 const triggerLimiter = rateLimit({
@@ -169,22 +168,123 @@ router.patch('/job-sources/:id', async (req, res) => {
   }
 });
 
+// AI article review queue
+
+router.get('/articles/pending', async (req, res) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const offset = (page - 1) * limit;
+
+    const [posts] = await pool.execute(
+      `SELECT
+        p.*,
+        c.name AS category_name,
+        a.name AS author_name
+       FROM posts p
+       LEFT JOIN categories c ON p.category_id = c.id
+       LEFT JOIN authors a ON p.author_id = a.id
+       WHERE p.generation_source = 'ai'
+         AND p.status = 'pending_review'
+       ORDER BY p.created_at DESC
+       LIMIT ? OFFSET ?`,
+      [limit, offset]
+    );
+
+    const [[count]] = await pool.execute(
+      `SELECT COUNT(*) AS total
+       FROM posts
+       WHERE generation_source = 'ai'
+         AND status = 'pending_review'`
+    );
+
+    const parsedPosts = posts.map((post) => ({
+      ...post,
+      tags: typeof post.tags === 'string'
+        ? JSON.parse(post.tags)
+        : post.tags || [],
+    }));
+
+    res.json({
+      posts: parsedPosts,
+      pagination: {
+        currentPage: page,
+        totalPages: Math.ceil(count.total / limit),
+        totalPosts: count.total,
+      },
+    });
+  } catch (error) {
+    console.error('[Automation] Pending articles error:', error);
+    res.status(500).json({ error: 'Failed to load pending AI articles' });
+  }
+});
+
 // Article approve/reject
 
 router.post('/articles/:id/approve', async (req, res) => {
   try {
-    const { id } = req.params;
-    const [[post]] = await pool.execute('SELECT id, slug, status FROM posts WHERE id = ?', [id]);
-    if (!post) return res.status(404).json({ error: 'Post not found' });
-    if (post.status === 'published') return res.json({ success: true, message: 'Already published' });
+    const id = Number(req.params.id);
 
-    await pool.execute(
-      `UPDATE posts SET status = 'published', published_at = COALESCE(published_at, NOW()) WHERE id = ?`,
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid article ID' });
+    }
+
+    const [[post]] = await pool.execute(
+      `SELECT id, slug, status, generation_source
+       FROM posts
+       WHERE id = ?`,
       [id]
     );
+
+    if (!post) {
+      return res.status(404).json({ error: 'Post not found' });
+    }
+
+    if (post.generation_source !== 'ai') {
+      return res.status(400).json({
+        error: 'Only AI-generated articles can be approved through this endpoint',
+      });
+    }
+
+    if (post.status === 'published') {
+      return res.json({
+        success: true,
+        message: 'Already published',
+        id,
+        status: 'published',
+      });
+    }
+
+    if (post.status !== 'pending_review') {
+      return res.status(409).json({
+        error: `Article cannot be approved from status "${post.status}"`,
+      });
+    }
+
+    const [result] = await pool.execute(
+        `UPDATE posts
+        SET status = 'published',
+            published_at = NOW()
+        WHERE id = ?
+          AND generation_source = 'ai'
+          AND status = 'pending_review'`,
+        [id]
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(409).json({
+          error: 'Article status changed. Refresh and try again.',
+        });
+      }
+
     await purgeSsrCache({ slug: post.slug });
 
-    res.json({ success: true, id, slug: post.slug, status: 'published' });
+    res.json({
+      success: true,
+      id,
+      slug: post.slug,
+      status: 'published',
+    });
   } catch (error) {
     console.error('[Automation] approve article error:', error);
     res.status(500).json({ error: 'Failed to approve article' });
@@ -193,23 +293,55 @@ router.post('/articles/:id/approve', async (req, res) => {
 
 router.post('/articles/:id/reject', async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid article ID' });
+    }
+
     const [[post]] = await pool.execute(
-      'SELECT id, generation_source, featured_image_public_id FROM posts WHERE id = ?',
+      `SELECT id, status, generation_source
+       FROM posts
+       WHERE id = ?`,
       [id]
     );
-    if (!post) return res.status(404).json({ error: 'Post not found' });
 
-    await pool.execute(`UPDATE posts SET status = 'rejected' WHERE id = ?`, [id]);
+    if (!post) {
+      return res.status(404).json({ error: 'Post not found' });
+    }
 
-    // Cleanup
-    if (post.generation_source === 'ai' && post.featured_image_public_id) {
-      deleteFromCloudinary(post.featured_image_public_id).catch((err) => {
-        console.warn(`[Automation] Cloudinary cleanup failed for rejected post ${id} (non-fatal):`, err.message);
+    if (post.generation_source !== 'ai') {
+      return res.status(400).json({
+        error: 'Only AI-generated articles can be rejected through this endpoint',
       });
     }
 
-    res.json({ success: true, id, status: 'rejected' });
+    if (post.status !== 'pending_review') {
+      return res.status(409).json({
+        error: `Article cannot be rejected from status "${post.status}"`,
+      });
+    }
+
+    const [result] = await pool.execute(
+      `UPDATE posts
+      SET status = 'rejected'
+      WHERE id = ?
+        AND generation_source = 'ai'
+        AND status = 'pending_review'`,
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(409).json({
+        error: 'Article status changed. Refresh and try again.',
+      });
+    }
+
+    res.json({
+      success: true,
+      id,
+      status: 'rejected',
+    });
   } catch (error) {
     console.error('[Automation] reject article error:', error);
     res.status(500).json({ error: 'Failed to reject article' });
@@ -282,19 +414,106 @@ router.post('/articles/:id/regenerate-image', triggerLimiter, async (req, res) =
   }
 });
 
-// Job approve/reject
+// GET discovered jobs
+router.get('/jobs/pending', async (req, res) => {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(
+      50,
+      Math.max(1, Number.parseInt(req.query.limit, 10) || 20)
+    );
+    const offset = (page - 1) * limit;
 
+    const [[{ total }]] = await pool.execute(
+      `SELECT COUNT(*) AS total
+       FROM job_listings
+       WHERE status = 'pending_review'`
+    );
+
+    const [jobs] = await pool.execute(
+      `SELECT *
+       FROM job_listings
+       WHERE status = 'pending_review'
+       ORDER BY discovered_at DESC, posted_at DESC
+       LIMIT ? OFFSET ?`,
+      [limit, offset]
+    );
+
+    res.json({
+      success: true,
+      jobs,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    console.error('[Automation] pending jobs error:', error);
+    res.status(500).json({
+      error: 'Failed to load pending jobs',
+    });
+  }
+});
+
+// Job approve/reject
 router.post('/jobs/:id/approve', async (req, res) => {
   try {
-    const { id } = req.params;
-    const [result] = await pool.execute(
-      `UPDATE job_listings SET status = 'published', is_active = TRUE WHERE id = ?`,
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid job ID' });
+    }
+
+    const [[job]] = await pool.execute(
+      `SELECT id, status
+       FROM job_listings
+       WHERE id = ?`,
       [id]
     );
-    if (result.affectedRows === 0) return res.status(404).json({ error: 'Job not found' });
-    // Purges any cached
+
+    if (!job) {
+      return res.status(404).json({ error: 'Job not found' });
+    }
+
+    if (job.status === 'published') {
+      return res.json({
+        success: true,
+        id,
+        status: 'published',
+        message: 'Job is already published',
+      });
+    }
+
+    if (job.status !== 'pending_review') {
+      return res.status(409).json({
+        error: `Job cannot be approved from status "${job.status}"`,
+      });
+    }
+
+    const [result] = await pool.execute(
+      `UPDATE job_listings
+       SET status = 'published',
+           is_active = TRUE
+       WHERE id = ?
+         AND status = 'pending_review'`,
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(409).json({
+        error: 'Job status changed. Refresh and try again.',
+      });
+    }
+
     purgeSsrCache({ jobId: id }).catch(() => {});
-    res.json({ success: true, id, status: 'published' });
+
+    res.json({
+      success: true,
+      id,
+      status: 'published',
+    });
   } catch (error) {
     console.error('[Automation] approve job error:', error);
     res.status(500).json({ error: 'Failed to approve job' });
@@ -303,14 +522,51 @@ router.post('/jobs/:id/approve', async (req, res) => {
 
 router.post('/jobs/:id/reject', async (req, res) => {
   try {
-    const { id } = req.params;
-    const [result] = await pool.execute(
-      `UPDATE job_listings SET status = 'rejected', is_active = FALSE WHERE id = ?`,
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid job ID' });
+    }
+
+    const [[job]] = await pool.execute(
+      `SELECT id, status
+       FROM job_listings
+       WHERE id = ?`,
       [id]
     );
-    if (result.affectedRows === 0) return res.status(404).json({ error: 'Job not found' });
+
+    if (!job) {
+      return res.status(404).json({ error: 'Job not found' });
+    }
+
+    if (job.status !== 'pending_review') {
+      return res.status(409).json({
+        error: `Job cannot be rejected from status "${job.status}"`,
+      });
+    }
+
+    const [result] = await pool.execute(
+      `UPDATE job_listings
+       SET status = 'rejected',
+           is_active = FALSE
+       WHERE id = ?
+         AND status = 'pending_review'`,
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(409).json({
+        error: 'Job status changed. Refresh and try again.',
+      });
+    }
+
     purgeSsrCache({ jobId: id }).catch(() => {});
-    res.json({ success: true, id, status: 'rejected' });
+
+    res.json({
+      success: true,
+      id,
+      status: 'rejected',
+    });
   } catch (error) {
     console.error('[Automation] reject job error:', error);
     res.status(500).json({ error: 'Failed to reject job' });

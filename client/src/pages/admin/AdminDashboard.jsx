@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { blogAPI } from '../../api/client';
 import {
@@ -23,19 +23,28 @@ const AdminDashboard = () => {
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(1);
   const [error, setError] = useState(null);
+  const [pendingArticles, setPendingArticles] = useState([]);
+  const [pendingJobs, setPendingJobs] = useState([]);
+  const [pendingArticleCount, setPendingArticleCount] = useState(0);
+  const [pendingJobCount, setPendingJobCount] = useState(0);
+  const [reviewQueuesLoading, setReviewQueuesLoading] = useState(false);
+  const [reviewAction, setReviewAction] = useState(null);
+  const [reviewError, setReviewError] = useState(null);
 
-  useEffect(() => {
-    fetchDashboardData(page);
-    fetchRecentComments();
-  }, [page]);
 
-  const fetchDashboardData = async (pageNum = 1) => {
+  const fetchDashboardData = useCallback(async (pageNum = 1) => {
     try {
       setLoading(true);
       setError(null);
-      const response = await blogAPI.getAdminDashboard({ page: pageNum, limit: 50 });
 
-      process.env.NODE_ENV === 'development' && console.log('Dashboard Response:', response.data);
+      const response = await blogAPI.getAdminDashboard({
+        page: pageNum,
+        limit: 50
+      });
+
+      if (import.meta.env.DEV) {
+        console.log('Dashboard Response:', response.data);
+      }
 
       if (response.data) {
         setStats(response.data.stats || {
@@ -50,19 +59,29 @@ const AdminDashboard = () => {
         if (pageNum === 1) {
           setRecentPosts(postsData);
         } else {
-          const existingIds = new Set(recentPosts.map(p => p.id));
-          const newPosts = postsData.filter(post => !existingIds.has(post.id));
-          setRecentPosts((prev) => [...prev, ...newPosts]);
+          setRecentPosts(prev => {
+            const existingIds = new Set(prev.map(post => post.id));
+            const newPosts = postsData.filter(
+              post => !existingIds.has(post.id)
+            );
+
+            return [...prev, ...newPosts];
+          });
         }
 
         if (response.data.pagination) {
-          setHasMore(pageNum < (response.data.pagination.totalPages || 0));
+          setHasMore(
+            pageNum < (response.data.pagination.totalPages || 0)
+          );
         } else {
           setHasMore(postsData.length > 0);
         }
       }
     } catch (error) {
-      process.env.NODE_ENV === 'development' && console.error('Error fetching dashboard data:', error);
+      if (import.meta.env.DEV) {
+        console.error('Error fetching dashboard data:', error);
+      }
+
       setError({
         message: 'Failed to load dashboard data',
         details: error.message
@@ -70,19 +89,20 @@ const AdminDashboard = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchRecentComments = async () => {
+  const fetchRecentComments = useCallback(async () => {
     try {
       setCommentsLoading(true);
-      //const response = await blogAPI.get('/api/comments');
+
       const response = await blogAPI.getAdminComments();
 
       if (response.data) {
         setRecentComments(response.data.slice(0, 5));
 
         const pendingCount = response.data.filter(comment =>
-          !comment.approved && (!comment.status || comment.status === 'pending')
+          !comment.approved &&
+          (!comment.status || comment.status === 'pending')
         ).length;
 
         setStats(prev => ({
@@ -92,11 +112,71 @@ const AdminDashboard = () => {
         }));
       }
     } catch (error) {
-      process.env.NODE_ENV === 'development' && console.error('Error fetching comments:', error);
+      if (import.meta.env.DEV) {
+        console.error('Error fetching comments:', error);
+      }
     } finally {
       setCommentsLoading(false);
     }
-  };
+  }, []);
+
+    const fetchPendingReviewQueues = useCallback(async () => {
+    try {
+      setReviewQueuesLoading(true);
+      setReviewError(null);
+
+      const [articlesResult, jobsResult] = await Promise.allSettled([
+        blogAPI.getPendingAIArticles(1, 20),
+        blogAPI.getPendingDiscoveredJobs(1, 20),
+      ]);
+
+      if (articlesResult.status === 'fulfilled') {
+        const data = articlesResult.value.data || {};
+        const articles = data.posts || [];
+        setPendingArticleCount(
+          Number(data.pagination?.totalPosts ?? articles.length)
+        );
+      } else {
+        if (import.meta.env.DEV) {
+          console.error('Failed to load pending AI articles:', articlesResult.reason);
+        }
+        setReviewError('Some review queues could not be loaded.');
+      }
+
+      if (jobsResult.status === 'fulfilled') {
+        const data = jobsResult.value.data || {};
+        const jobs = data.jobs || [];
+
+        setPendingJobs(jobs);
+        setPendingJobCount(
+          Number(data.pagination?.total ?? jobs.length)
+        );
+      } else {
+        if (import.meta.env.DEV) {
+          console.error('Failed to load pending discovered jobs:', jobsResult.reason);
+        }
+        setReviewError('Some review queues could not be loaded.');
+      }
+    } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error('Error loading review queues:', error);
+      }
+      setReviewError('Failed to load moderation queues.');
+    } finally {
+      setReviewQueuesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchDashboardData(page);
+    fetchRecentComments();
+    fetchPendingReviewQueues();
+  }, [
+    page,
+    fetchDashboardData,
+    fetchRecentComments,
+    fetchPendingReviewQueues,
+  ]);
 
   const loadMorePosts = () => {
     setPage((prev) => prev + 1);
@@ -144,7 +224,7 @@ const AdminDashboard = () => {
       }));
 
     } catch (error) {
-      process.env.NODE_ENV === 'development' && console.error('Error approving comment:', error);
+      import.meta.env.DEV && console.error('Error approving comment:', error);
       alert('Failed to approve comment: ' + error.message);
     } finally {
       setModeratingCommentId(null);
@@ -163,7 +243,7 @@ const AdminDashboard = () => {
       }));
 
     } catch (error) {
-      process.env.NODE_ENV === 'development' && console.error('Error rejecting comment:', error);
+      import.meta.env.DEV && console.error('Error rejecting comment:', error);
       alert('Failed to reject comment: ' + error.message);
     } finally {
       setModeratingCommentId(null);
@@ -172,6 +252,73 @@ const AdminDashboard = () => {
 
   const handleRefreshComments = () => {
     fetchRecentComments();
+  };
+
+    const handleReviewArticle = async (articleId, action) => {
+    const actionLabel = action === 'approve' ? 'approve' : 'reject';
+
+    if (!window.confirm(`Are you sure you want to ${actionLabel} this AI-generated article?`)) {
+      return;
+    }
+
+    try {
+      setReviewAction(`article-${articleId}`);
+
+      if (action === 'approve') {
+        await blogAPI.approveAIArticle(articleId);
+      } else {
+        await blogAPI.rejectAIArticle(articleId);
+      }
+
+      setPendingArticles(prev =>
+        prev.filter(article => article.id !== articleId)
+      );
+      setPendingArticleCount(prev => Math.max(0, prev - 1));
+
+      if (action === 'approve') {
+        setStats(prev => ({
+          ...prev,
+          totalPosts: prev.totalPosts + 1,
+        }));
+      }
+    } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error(`Failed to ${actionLabel} AI article:`, error);
+      }
+      alert(`Failed to ${actionLabel} article: ${error.response?.data?.error || error.message}`);
+    } finally {
+      setReviewAction(null);
+    }
+  };
+
+  const handleReviewJob = async (jobId, action) => {
+    const actionLabel = action === 'approve' ? 'approve' : 'reject';
+
+    if (!window.confirm(`Are you sure you want to ${actionLabel} this discovered job?`)) {
+      return;
+    }
+
+    try {
+      setReviewAction(`job-${jobId}`);
+
+      if (action === 'approve') {
+        await blogAPI.approveDiscoveredJob(jobId);
+      } else {
+        await blogAPI.rejectDiscoveredJob(jobId);
+      }
+
+      setPendingJobs(prev =>
+        prev.filter(job => job.id !== jobId)
+      );
+      setPendingJobCount(prev => Math.max(0, prev - 1));
+    } catch (error) {
+      if (import.meta.env.DEV) {
+        console.error(`Failed to ${actionLabel} discovered job:`, error);
+      }
+      alert(`Failed to ${actionLabel} job: ${error.response?.data?.error || error.message}`);
+    } finally {
+      setReviewAction(null);
+    }
   };
 
   if (loading && page === 1) {
@@ -263,6 +410,226 @@ const AdminDashboard = () => {
             bg="bg-yellow-100"
           />
         </div>
+
+                {/* AI Article and Discovered Job Review Queues */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+
+          {/* AI Article Review Queue */}
+          <div className="bg-white rounded-lg shadow">
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+              <div>
+                <h2 className="text-lg font-medium text-gray-900">
+                  AI Article Review
+                </h2>
+                <p className="text-sm text-gray-500 mt-1">
+                  {pendingArticleCount} awaiting approval
+                </p>
+              </div>
+
+              <div className="flex items-center space-x-3">
+                <button
+                  onClick={fetchPendingReviewQueues}
+                  disabled={reviewQueuesLoading}
+                  className="text-gray-600 hover:text-gray-900 disabled:opacity-50"
+                  title="Refresh review queues"
+                >
+                  <RefreshCw className={`w-4 h-4 ${reviewQueuesLoading ? 'animate-spin' : ''}`} />
+                </button>
+
+                <Link
+                  to="/admin/posts"
+                  className="text-blue-600 hover:text-blue-900 text-sm font-medium"
+                >
+                  All Posts
+                </Link>
+              </div>
+            </div>
+
+            <div className="divide-y divide-gray-200 max-h-[450px] overflow-y-auto">
+              {reviewQueuesLoading && pendingArticles.length === 0 ? (
+                <div className="px-6 py-8 text-center text-gray-500">
+                  Loading AI articles...
+                </div>
+              ) : pendingArticles.length === 0 ? (
+                <div className="px-6 py-8 text-center text-gray-500">
+                  <CheckCircle className="w-8 h-8 mx-auto mb-2 text-green-500" />
+                  No AI articles awaiting review
+                </div>
+              ) : (
+                pendingArticles.map(article => {
+                  const busy = reviewAction === `article-${article.id}`;
+
+                  return (
+                    <div key={article.id} className="px-6 py-4">
+                      <div className="flex justify-between items-start gap-3">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-sm font-semibold text-gray-900">
+                            {article.title}
+                          </h3>
+
+                          <p className="text-xs text-gray-500 mt-1">
+                            {article.category_name || article.category || 'Uncategorized'}
+                            {' · '}
+                            {article.created_at
+                              ? new Date(article.created_at).toLocaleDateString()
+                              : 'Date unavailable'}
+                          </p>
+
+                          <span className="inline-flex mt-2 px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">
+                            Pending Review
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col gap-2 flex-shrink-0">
+                          <Link
+                            to={`/admin/posts/edit/${article.id}`}
+                            className="text-center text-blue-600 hover:text-blue-800 text-xs font-medium"
+                          >
+                            Edit
+                          </Link>
+
+                          <button
+                            onClick={() => handleReviewArticle(article.id, 'approve')}
+                            disabled={busy}
+                            className="text-green-700 hover:text-green-900 text-xs font-medium disabled:opacity-50"
+                          >
+                            {busy ? 'Processing...' : 'Approve'}
+                          </button>
+
+                          <button
+                            onClick={() => handleReviewArticle(article.id, 'reject')}
+                            disabled={busy}
+                            className="text-red-600 hover:text-red-800 text-xs font-medium disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {pendingArticleCount > pendingArticles.length && (
+              <div className="px-6 py-3 border-t border-gray-200 text-sm text-gray-500">
+                Showing {pendingArticles.length} of {pendingArticleCount} pending articles.
+                Review the remaining articles through the review queue.
+              </div>
+            )}
+          </div>
+
+          {/* Discovered Job Review Queue */}
+          <div className="bg-white rounded-lg shadow">
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+              <div>
+                <h2 className="text-lg font-medium text-gray-900">
+                  Discovered Job Review
+                </h2>
+                <p className="text-sm text-gray-500 mt-1">
+                  {pendingJobCount} awaiting approval
+                </p>
+              </div>
+
+              <Link
+                to="/admin/jobs"
+                className="text-blue-600 hover:text-blue-900 text-sm font-medium"
+              >
+                Manage Jobs
+              </Link>
+            </div>
+
+            <div className="divide-y divide-gray-200 max-h-[450px] overflow-y-auto">
+              {reviewQueuesLoading && pendingJobs.length === 0 ? (
+                <div className="px-6 py-8 text-center text-gray-500">
+                  Loading discovered jobs...
+                </div>
+              ) : pendingJobs.length === 0 ? (
+                <div className="px-6 py-8 text-center text-gray-500">
+                  <CheckCircle className="w-8 h-8 mx-auto mb-2 text-green-500" />
+                  No discovered jobs awaiting review
+                </div>
+              ) : (
+                pendingJobs.map(job => {
+                  const busy = reviewAction === `job-${job.id}`;
+
+                  return (
+                    <div key={job.id} className="px-6 py-4">
+                      <div className="flex justify-between items-start gap-3">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-sm font-semibold text-gray-900">
+                            {job.title}
+                          </h3>
+
+                          <p className="text-sm text-gray-700 mt-1">
+                            {job.company_name || 'Company not specified'}
+                          </p>
+
+                          <p className="text-xs text-gray-500 mt-1">
+                            {job.location || 'Location not specified'}
+                            {job.job_type ? ` · ${job.job_type}` : ''}
+                          </p>
+
+                          <p className="text-xs text-gray-500 mt-1">
+                            Source: {job.source_name || 'Unknown'}
+                          </p>
+
+                          <span className="inline-flex mt-2 px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">
+                            Pending Review
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col gap-2 flex-shrink-0">
+                          <Link
+                            to="/admin/jobs"
+                            className="text-center text-blue-600 hover:text-blue-800 text-xs font-medium"
+                          >
+                            Edit / Manage
+                          </Link>
+
+                          <button
+                            onClick={() => handleReviewJob(job.id, 'approve')}
+                            disabled={busy}
+                            className="text-green-700 hover:text-green-900 text-xs font-medium disabled:opacity-50"
+                          >
+                            {busy ? 'Processing...' : 'Approve'}
+                          </button>
+
+                          <button
+                            onClick={() => handleReviewJob(job.id, 'reject')}
+                            disabled={busy}
+                            className="text-red-600 hover:text-red-800 text-xs font-medium disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {pendingJobCount > pendingJobs.length && (
+              <div className="px-6 py-3 border-t border-gray-200 text-sm text-gray-500">
+                Showing {pendingJobs.length} of {pendingJobCount} pending jobs.
+                Manage the remaining jobs in Job Listings.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {reviewError && (
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-6 text-sm text-yellow-800 flex justify-between items-center">
+            <span>{reviewError}</span>
+            <button
+              onClick={fetchPendingReviewQueues}
+              className="font-medium underline"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Two Column Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">

@@ -44,7 +44,7 @@ export const AdUnit = ({ slot, format = "auto", responsive = true, className = "
   const adRef = useRef(null);
   const [shouldRender, setShouldRender] = useState(delay === 0);
   const [pushed, setPushed] = useState(false);
-  const [hasAd, setHasAd] = useState(false);
+  const hasAdRef = useRef(false);
   const checkIntervalRef = useRef(null);
   const timeoutRef = useRef(null);
 
@@ -72,8 +72,7 @@ export const AdUnit = ({ slot, format = "auto", responsive = true, className = "
       const iframeHeight = iframe.offsetHeight;
 
       if (iframeWidth > 0 && iframeHeight > 0) {
-        setHasAd(true);
-
+        hasAdRef.current = true;
         if (ins) {
           ins.setAttribute('data-ad-status', 'filled');
         }
@@ -119,6 +118,7 @@ export const AdUnit = ({ slot, format = "auto", responsive = true, className = "
         adRef.current.appendChild(ins);
 
         // Push the ad
+        hasAdRef.current = false;
         (window.adsbygoogle = window.adsbygoogle || []).push({});
         setPushed(true);
 
@@ -140,7 +140,7 @@ export const AdUnit = ({ slot, format = "auto", responsive = true, className = "
             checkIntervalRef.current = null;
           }
 
-          if (!hasAd && adRef.current) {
+          if (!hasAdRef.current && adRef.current) {
             adRef.current.classList.add('ad-empty');
           }
         }, 8000);
@@ -276,7 +276,6 @@ export const InContentAd = ({ priority = 'normal' }) => {
 
 export const ProgressiveAdLoader = ({ count = 3, className = "" }) => {
   const [loadedCount, setLoadedCount] = useState(1);
-  const [visibleAds, setVisibleAds] = useState({});
 
   useEffect(() => {
     if (loadedCount < count) {
@@ -287,13 +286,6 @@ export const ProgressiveAdLoader = ({ count = 3, className = "" }) => {
       return () => clearTimeout(timer);
     }
   }, [loadedCount, count]);
-
-  const handleAdVisibility = (index, isVisible) => {
-    setVisibleAds(prev => ({
-      ...prev,
-      [index]: isVisible
-    }));
-  };
 
   return (
     <div className={className}>

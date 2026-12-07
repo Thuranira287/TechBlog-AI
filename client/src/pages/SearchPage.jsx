@@ -34,7 +34,7 @@ const SearchPage = () => {
         setLoading(true)
         setError(null)
 
-        if (process.env.NODE_ENV === 'development') {
+        if (import.meta.env.DEV) { 
           console.log(`Searching for: "${searchQuery}" (page ${page})`)
         }
 
@@ -54,7 +54,7 @@ const SearchPage = () => {
 
         setCurrentPage(page)
       } catch (err) {
-        if (process.env.NODE_ENV === 'development') {
+        if (import.meta.env.DEV) {
           console.error('Search failed:', err)
         }
         setError('Failed to load search results.')

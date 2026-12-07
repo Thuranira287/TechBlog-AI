@@ -27,11 +27,11 @@ export default async (request, context) => {
 
     try {
       const [postsRes, categoriesRes] = await Promise.all([
-        fetch('https://techblogai-backend.onrender.com/api/posts?limit=50', {
+        fetch('https://techblogai.onrender.com/api/posts?limit=50', {
           signal: controller.signal,
           headers: { 'User-Agent': 'TechBlogAI-Edge/1.0' }
         }),
-        fetch('https://techblogai-backend.onrender.com/api/categories', {
+        fetch('https://techblogai.onrender.com/api/categories', {
           signal: controller.signal,
           headers: { 'User-Agent': 'TechBlogAI-Edge/1.0' }
         })
@@ -143,7 +143,7 @@ function generateSSRContent(posts, categories) {
       <section>
         <h2 class="text-2xl font-bold text-gray-900 mb-6">Latest Articles</h2>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-          ${posts.slice(0, 6).map((post, index) => `
+          ${posts.slice(0, 6).map(post => `
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow">
               ${post.featured_image ? `
                 <a href="/post/${post.slug}" class="block">

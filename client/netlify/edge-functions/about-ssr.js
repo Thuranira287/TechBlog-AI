@@ -26,7 +26,7 @@ export default async (request, context) => {
       }
 
       // Fetch categories
-      const categoriesRes = await fetch('https://techblogai-backend.onrender.com/api/categories', {
+      const categoriesRes = await fetch('https://techblogai.onrender.com/api/categories', {
         headers: { "User-Agent": "TechBlogAI-Edge/1.0" }
       });
 
@@ -187,6 +187,7 @@ function generateAboutSSR(categories) {
   `).join('');
 
   return `
+    <script type="application/ld+json">${JSON.stringify(Object.values(schemas)).replace(/</g, '\\u003c')}</script>
     <main class="min-h-screen bg-gradient-to-b from-gray-50 to-white">
       <!-- Hero Section -->
       <section class="relative overflow-hidden bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-900 text-white py-20">

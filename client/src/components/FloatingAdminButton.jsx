@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Settings, X, LogOut, LayoutDashboard } from 'lucide-react';
-import { useAuth } from '../context/ContextAuth';
+import { useAuth } from '../context/useAuth';
 
 const FloatingAdminButton = () => {
   const [isOpen, setIsOpen] = useState(false);

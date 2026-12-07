@@ -80,7 +80,7 @@ async function fetchJobData(jobId, attempt = 1) {
   const timeout = setTimeout(() => controller.abort(), 12000);
 
   try {
-    const url = `https://techblogai-backend.onrender.com/api/jobs/public/${jobId}`;
+    const url = `https://techblogai.onrender.com/api/jobs/public/${jobId}`;
     const response = await fetch(url, {
       signal: controller.signal,
       headers: { 'User-Agent': 'TechBlogAI-Edge/1.0', Accept: 'application/json' },

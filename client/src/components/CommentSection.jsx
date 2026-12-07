@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { blogAPI } from '../api/client';
 import {
   Send,
@@ -115,21 +115,18 @@ const CommentSection = ({ postId }) => {
   const hasIdentity =
     formData.author_name.trim() && formData.author_email.trim();
 
-  useEffect(() => {
-    fetchComments();
-  }, [postId]);
-
-  const fetchComments = async () => {
+  const fetchComments = useCallback(async () => {
     try {
       setLoading(true);
       const res = await blogAPI.getComments(postId);
+
       if (Array.isArray(res.data)) {
         setComments(organizeComments(res.data));
       } else {
         setComments([]);
       }
     } catch (err) {
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         console.error('Error fetching comments:', err);
         console.error('Response:', err?.response?.data);
         console.error('Status:', err?.response?.status);
@@ -137,7 +134,11 @@ const CommentSection = ({ postId }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [postId]);
+
+  useEffect(() => {
+    fetchComments();
+  }, [fetchComments]);
 
   const organizeComments = (flatComments) => {
     const commentMap = new Map();
@@ -257,7 +258,7 @@ const CommentSection = ({ postId }) => {
       await blogAPI.createComment(payload);
       fetchComments();
       return true;
-    } catch (err) {
+    } catch {
       alert('Error submitting comment. Please try again.');
       return false;
     }

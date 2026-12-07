@@ -3,7 +3,7 @@ import { Helmet } from 'react-helmet-async'
 import { blogAPI } from '../api/client'
 import PostCard from '../components/PostCard'
 import { HeaderAd, InContentAd } from '../components/AdSense'
-import { useBlog } from '../context/BlogContext'
+import { useBlog } from '../context/useBlog';
 
 const HomePage = ({ initialPosts = [], initialCategories = [] }) => {
   const [posts, setPosts] = useState(initialPosts)

@@ -12,7 +12,7 @@ const getFullImageUrl = (imagePath) => {
   }
 
   // Legacy local uploads
-  return `https://techblogai-backend.onrender.com${imagePath}`;
+  return `https://techblogai.onrender.com${imagePath}`;
 };
 
 // GET all published posts with pagination (OFFSET + CURSOR)
@@ -87,8 +87,9 @@ router.get("/", async (req, res) => {
     });
 
   } catch (error) {
-    process.env.NODE_ENV === 'development' &&
-    console.error("Error fetching posts:", error);
+    if (import.meta.env.DEV) {
+      console.error("Error fetching posts:", error);
+    }
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -375,7 +376,7 @@ router.get('/:slug/full', async (req, res) => {
     });
 
   } catch (error) {
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       console.error('[FULL] Full content endpoint error:', error);
     }
     res.status(500).json({
@@ -640,7 +641,7 @@ router.get("/:slug", async (req, res) => {
       featured_image: getFullImageUrl(relatedPost.featured_image),
       tags: typeof relatedPost.tags === 'string' ? JSON.parse(relatedPost.tags) : relatedPost.tags || []
     }));
-    process.env.NODE_ENV === 'development' &&
+    import.meta.env.DEV &&
     console.log(`Found ${relatedPosts.length} related posts`);
 
     res.json({
@@ -648,7 +649,7 @@ router.get("/:slug", async (req, res) => {
       related_posts: relatedPostsWithFullUrls
     });
   } catch (error) {
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       console.error("Error fetching post:", error);
     }
     res.status(500).json({

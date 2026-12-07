@@ -1,5 +1,5 @@
-import React, { useState, useEffect, lazy, Suspense } from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import React, { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 
 // Layout
@@ -30,8 +30,9 @@ const AuthorBio = lazy(() => import('./components/AuthorBio'));
 
 // Context and Components
 import { BlogProvider } from "./context/BlogContext";
-import { useAuth, AuthProvider } from "./context/ContextAuth";
+import { useAuth } from "./context/useAuth";
 import CookieConsent from "./components/CookieConsent";
+import { AuthProvider } from "./context/ContextAuth";
 
 // ProtectedRoute using AuthContext
 const ProtectedRoute = ({ children, requireAdmin = false }) => {
@@ -98,41 +99,9 @@ function AppContent() {
   const [analyticsLoaded, setAnalyticsLoaded] = useState(false);
   const [adsenseLoaded, setAdsenseLoaded] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
-  const location = useLocation();
 
   // Check cookie consent on mount
-  useEffect(() => {
-    checkConsent();
-  }, []);
-
-  const getInitialData = () => {
-    if (typeof window !== 'undefined' && window.__INITIAL_DATA__) {
-      const data = window.__INITIAL_DATA__;
-      window.__INITIAL_DATA__ = null;
-      return data;
-    }
-    return { posts: [], categories: [] };
-  };
-
-  const checkConsent = () => {
-    const consentStatus = getCookie('techblog_consent_status');
-
-    if (consentStatus === 'accepted' || consentStatus === 'customized') {
-      const analyticsConsent = getCookie('techblog_analytics');
-      const adsConsent = getCookie('techblog_ads');
-
-      if (analyticsConsent === 'true') {
-        loadAnalytics();
-      }
-      if (adsConsent === 'true') {
-        loadAdSense();
-      }
-    }
-
-    setConsentChecked(true);
-  };
-
-  const loadAnalytics = () => {
+  const loadAnalytics = useCallback(() => {
     if (analyticsLoaded || window.location.hostname === 'localhost') return;
 
     const script = document.createElement('script');
@@ -141,8 +110,11 @@ function AppContent() {
     document.head.appendChild(script);
 
     window.dataLayer = window.dataLayer || [];
-    function gtag(){ window.dataLayer.push(arguments); }
+    function gtag() {
+      window.dataLayer.push(arguments);
+    }
     window.gtag = gtag;
+
     gtag('js', new Date());
     gtag('config', 'G-L2JCRCT3F3', {
       anonymize_ip: true,
@@ -151,12 +123,13 @@ function AppContent() {
     });
 
     setAnalyticsLoaded(true);
-    if (process.env.NODE_ENV !== 'production') {
-      console.log("Google Analytics loaded with privacy settings");
-    }
-  };
 
-  const loadAdSense = () => {
+    if (import.meta.env.DEV) {
+      console.log('Google Analytics loaded with privacy settings');
+    }
+  }, [analyticsLoaded]);
+
+  const loadAdSense = useCallback(() => {
     if (adsenseLoaded || window.location.hostname === 'localhost') return;
 
     const script = document.createElement('script');
@@ -166,9 +139,42 @@ function AppContent() {
     document.head.appendChild(script);
 
     setAdsenseLoaded(true);
-    if (process.env.NODE_ENV !== 'production') {
-      console.log("Google AdSense loaded");
+
+    if (import.meta.env.DEV) {
+      console.log('Google AdSense loaded');
     }
+  }, [adsenseLoaded]);
+
+  const checkConsent = useCallback(() => {
+    const consentStatus = getCookie('techblog_consent_status');
+
+    if (consentStatus === 'accepted' || consentStatus === 'customized') {
+      const analyticsConsent = getCookie('techblog_analytics');
+      const adsConsent = getCookie('techblog_ads');
+
+      if (analyticsConsent === 'true') {
+        loadAnalytics();
+      }
+
+      if (adsConsent === 'true') {
+        loadAdSense();
+      }
+    }
+
+    setConsentChecked(true);
+  }, [loadAnalytics, loadAdSense]);
+
+  useEffect(() => {
+    checkConsent();
+  }, [checkConsent]);
+
+  const getInitialData = () => {
+    if (typeof window !== 'undefined' && window.__INITIAL_DATA__) {
+      const data = window.__INITIAL_DATA__;
+      window.__INITIAL_DATA__ = null;
+      return data;
+    }
+    return { posts: [], categories: [] };
   };
 
   const clearAnalyticsCookies = () => {

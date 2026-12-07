@@ -12,6 +12,6 @@ jobs:
       - name: Ping backend health endpoint
         run: |
           curl -sS -o /dev/null -w "status=%{http_code} time=%{time_total}s\n" \
-            "https://techblogai-backend.onrender.com/api/health" \
+            "https://techblogai.onrender.com/api/health" \
             || curl -sS -o /dev/null -w "status=%{http_code} time=%{time_total}s\n" \
-            "https://techblogai-backend.onrender.com/"
+            "https://techblogai.onrender.com/"

@@ -343,7 +343,7 @@ router.put('/:id', authenticate, upload.single('company_logo'), async (req, res)
         application_url || existingJob.application_url,
         expires_at !== undefined ? expires_at : existingJob.expires_at,
         featured !== undefined ? (featured === true || featured === 'true' ? 1 : 0) : existingJob.featured,
-        is_active !== undefined ? (is_active === true || is_active === 'true' ? 1 : 0) : existingJob.is_active,
+        existingJob.status === 'pending_review'? 0 : (is_active !== undefined? (is_active === true || is_active === 'true' ? 1 : 0): existingJob.is_active ),
         id
       ]
     );
@@ -426,6 +426,14 @@ router.patch('/:id/status', authenticate, async (req, res) => {
     }
 
     const existingStatus = existingJobs[0].status;
+    // Discovered jobs must pass through the moderation endpoints.
+    if (existingStatus === 'pending_review') {
+      return res.status(409).json({
+        success: false,
+        error: 'This job is awaiting review. Approve or reject it before changing its visibility.',
+      });
+    }
+
     let newStatus = existingStatus;
     if (is_active) {
       newStatus = 'published';

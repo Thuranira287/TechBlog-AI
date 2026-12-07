@@ -1,7 +1,7 @@
 import React from "react";
 import AuthorBio from "../components/AuthorBio";
 import { Link } from "react-router-dom";
-import { useBlog } from "../context/BlogContext";
+import { useBlog } from '../context/useBlog';
 
 export default function About() {
   const { categories } = useBlog();

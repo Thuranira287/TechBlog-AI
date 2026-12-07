@@ -52,7 +52,7 @@ const corsOptions = {
     //allowed origins
     const allowedOrigins = [
       'https://aitechblogs.netlify.app',
-      'https://techblogai-backend.onrender.com',
+      'https://techblogai.onrender.com',
       'https://www.aitechblogs.netlify.app'
     ];
     if (origin?.endsWith('.netlify.app') || origin?.endsWith('.onrender.com')) {
@@ -178,7 +178,7 @@ const helmetConfig = {
         "'self'",
         "https://www.google-analytics.com",
         "https://analytics.ahrefs.com",
-        "https://techblogai-backend.onrender.com",
+        "https://techblogai.onrender.com",
         "https://aitechblogs.netlify.app",
         "https://ep1.adtrafficquality.google",
         "https://ep2.adtrafficquality.google",
@@ -383,7 +383,7 @@ app.get('/sitemap.xml', async (req, res) => {
 app.get('/sitemap-ai.xml', async (req, res) => {
   try {
     const baseUrl = process.env.FRONTEND_URL || 'https://aitechblogs.netlify.app';
-    const apiUrl = process.env.BACKEND_URL || 'https://techblogai-backend.onrender.com';
+    const apiUrl = process.env.BACKEND_URL || 'https://techblogai.onrender.com';
 
     const [posts] = await pool.execute(
       `SELECT p.slug, p.title, p.updated_at, p.content, c.name AS category_name

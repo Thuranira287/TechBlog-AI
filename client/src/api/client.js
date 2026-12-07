@@ -94,28 +94,25 @@ adminApi.interceptors.request.use((config) => {
 //CSRF
 api.interceptors.request.use(async (config) => {
   if (['post', 'put', 'delete', 'patch'].includes(config.method?.toLowerCase())) {
-    try {
-      const token = await fetchCsrfToken();
-      if (token) {
-        config.headers['X-CSRF-Token'] = token;
-      }
-    } catch (err) {
+    const token = await fetchCsrfToken();
+
+    if (token) {
+      config.headers['X-CSRF-Token'] = token;
     }
   }
+
   return config;
 });
 
-// adminApi
 adminApi.interceptors.request.use(async (config) => {
   if (['post', 'put', 'delete', 'patch'].includes(config.method?.toLowerCase())) {
-    try {
-      const token = await fetchCsrfToken();
-      if (token) {
-        config.headers['X-CSRF-Token'] = token;
-      }
-    } catch (err) {
+    const token = await fetchCsrfToken();
+
+    if (token) {
+      config.headers['X-CSRF-Token'] = token;
     }
   }
+
   return config;
 });
 
@@ -150,10 +147,27 @@ const retryInterceptor = (error, instance) => {
   });
 };
 
-api.interceptors.response.use(null, (error) => retryInterceptor(error, api));
-adminApi.interceptors.response.use(null, (error) => retryInterceptor(error, adminApi));
+api.interceptors.response.use(
+  (response) => response,
+  (error) => retryInterceptor(error, api)
+);
 
-const responseErrorHandler = (error) => {
+adminApi.interceptors.response.use(
+  (response) => response,
+  (error) => retryInterceptor(error, adminApi)
+);
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => responseErrorHandler(error, api)
+);
+
+adminApi.interceptors.response.use(
+  (response) => response,
+  (error) => responseErrorHandler(error, adminApi)
+);
+
+const responseErrorHandler = (error, instance) => {
   const { response, config } = error;
 
   if (!response) {
@@ -190,15 +204,17 @@ const responseErrorHandler = (error) => {
     const url = config?.url || '';
 
     // Check if it's a CSRF error
-    if (response.data?.error?.toLowerCase().includes('csrf')) {
-      if (typeof window !== 'undefined') {
-        csrfToken = null;
-        if (!config._csrfRetry) {
-          config._csrfRetry = true;
-          return fetchCsrfToken(true).then(() => {
-            return instance(config);
-          });
-        }
+    const csrfError = String(response.data?.error || '')
+      .toLowerCase()
+      .includes('csrf');
+
+    if (csrfError && typeof window !== 'undefined' && config) {
+      csrfToken = null;
+
+      if (!config._csrfRetry) {
+        config._csrfRetry = true;
+
+        return fetchCsrfToken(true).then(() => instance(config));
       }
     }
 
@@ -212,9 +228,6 @@ const responseErrorHandler = (error) => {
 
   return Promise.reject(error);
 };
-
-api.interceptors.response.use(null, responseErrorHandler);
-adminApi.interceptors.response.use(null, responseErrorHandler);
 
 //  Auth
 export const clearCsrfToken = () => {
@@ -338,6 +351,27 @@ export const blogAPI = {
     adminApi.get('/admin/posts', { params: { page, limit } }),
 
   getAdminPost: (id) => adminApi.get(`/admin/posts/${id}`),
+  getPendingAIArticles: (page = 1, limit = 20) =>
+    adminApi.get('/automation/articles/pending', {
+      params: { page, limit }
+    }),
+
+  approveAIArticle: (id) =>
+    adminApi.post(`/automation/articles/${id}/approve`),
+
+  rejectAIArticle: (id) =>
+    adminApi.post(`/automation/articles/${id}/reject`),
+
+  getPendingDiscoveredJobs: (page = 1, limit = 20) =>
+    adminApi.get('/automation/jobs/pending', {
+      params: { page, limit },
+    }),
+
+  approveDiscoveredJob: (id) =>
+    adminApi.post(`/automation/jobs/${id}/approve`),
+
+  rejectDiscoveredJob: (id) =>
+    adminApi.post(`/automation/jobs/${id}/reject`),
 
   createAdminPost: (postData) => {
     const formData = postData instanceof FormData ? postData : new FormData();

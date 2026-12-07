@@ -1,33 +1,28 @@
-import React, { createContext, useContext, useState, useEffect } from 'react'
-import { api } from '../api/client'
-
-const BlogContext = createContext()
-
-export const useBlog = () => {
-  const context = useContext(BlogContext)
-  if (!context) {
-    throw new Error('useBlog must be used within a BlogProvider')
-  }
-  return context
-}
+import React, { useState, useEffect, useCallback } from 'react';
+import BlogContext from './BlogContextCore';
+import { api } from '../api/client';
 
 export const BlogProvider = ({ children }) => {
-  const [categories, setCategories] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const fetchCategories = useCallback(async () => {
+    setLoading(true);
+
+    try {
+      const response = await api.get('/categories');
+      setCategories(response.data);
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchCategories()
-  }, [])
-
-  const fetchCategories = async () => {
-    try {
-      const response = await api.get('/categories')
-      setCategories(response.data)
-    } catch (error) {
-      console.error('Error fetching categories:', error)
-    }
-  }
+    fetchCategories();
+  }, [fetchCategories]);
 
   const value = {
     categories,
@@ -35,11 +30,11 @@ export const BlogProvider = ({ children }) => {
     searchQuery,
     setSearchQuery,
     fetchCategories
-  }
+  };
 
   return (
     <BlogContext.Provider value={value}>
       {children}
     </BlogContext.Provider>
-  )
-}
+  );
+};

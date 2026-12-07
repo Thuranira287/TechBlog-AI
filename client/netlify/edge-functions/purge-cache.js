@@ -1,10 +1,12 @@
-export default async (request, context) => {
+/* global Netlify */
+export default async (request) => {
   if (request.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 });
   }
 
   const secret = request.headers.get('x-purge-secret');
-  if (!secret || secret !== Deno.env.get('CACHE_PURGE_SECRET')) {
+  const expectedSecret = Netlify.env.get('CACHE_PURGE_SECRET');
+  if (!secret || !expectedSecret || secret !== expectedSecret) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), {
       status: 401,
       headers: { 'Content-Type': 'application/json' },
