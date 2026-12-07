@@ -4,8 +4,17 @@
 client/.env.production
 
 # Dependencies
-node_modules/
-server/node_modules/
+**/node_modules/
 
 # Local Netlify folder
 .netlify
+
+# Database backups
+database-backups/
+*.sql
+*.sql.gz
+*.dump
+*.bak
+
+
+
