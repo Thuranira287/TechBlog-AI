@@ -176,7 +176,7 @@ router.get('/articles/pending', async (req, res) => {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const offset = (page - 1) * limit;
 
-    const [posts] = await pool.execute(
+    const [posts] = await pool.query(
       `SELECT
         p.*,
         c.name AS category_name,
@@ -430,7 +430,7 @@ router.get('/jobs/pending', async (req, res) => {
        WHERE status = 'pending_review'`
     );
 
-    const [jobs] = await pool.execute(
+    const [jobs] = await pool.query(
       `SELECT *
        FROM job_listings
        WHERE status = 'pending_review'
