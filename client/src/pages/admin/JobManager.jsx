@@ -1,10 +1,28 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Plus, Edit, Trash2, Eye, BarChart, Upload,
   Save, X, Calendar, Globe, Briefcase,
   MapPin, DollarSign, Clock, Check, ExternalLink
 } from 'lucide-react';
 import { adminApi } from '../../api/client';
+
+const isJobCurrentlyActive = (job) => {
+  if (!job.is_active) return false;
+
+  // Missing employer deadline does not mean expired.
+  if (!job.expires_at) return true;
+
+  const expiryDate = new Date(job.expires_at);
+
+  if (
+    Number.isNaN(expiryDate.getTime()) ||
+    expiryDate.getTime() <= 0
+  ) {
+    return false;
+  }
+
+  return expiryDate >= new Date();
+};
 
 const JobManager = () => {
   const [jobs, setJobs] = useState([]);
@@ -64,10 +82,26 @@ const JobManager = () => {
 
   const fileInputRef = useRef(null);
 
-  // Fetch all jobs - FIXED: changed from '/admin/jobs' to '/jobs'
-  const fetchJobs = async () => {
+  const calculateStats = useCallback((jobsData) => {
+    const total = jobsData.length;
+    const active = jobsData.filter(isJobCurrentlyActive).length;
+    const featured = jobsData.filter(j => j.featured).length;
+    const clicks = jobsData.reduce(
+      (sum, job) => sum + (Number(job.clicks) || 0),
+      0
+    );
+    const internships = jobsData.filter(
+      j => j.job_type === 'internship'
+    ).length;
+
+    setStats({ total, active, featured, clicks, internships });
+  }, []);
+
+  // Fetch all jobs
+  const fetchJobs = useCallback(async () => {
     try {
       setLoading(true);
+
       const response = await adminApi.get('/jobs');
 
       if (response.data.success) {
@@ -83,21 +117,11 @@ const JobManager = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const calculateStats = (jobsData) => {
-    const total = jobsData.length;
-    const active = jobsData.filter(j => j.is_active && new Date(j.expires_at) >= new Date()).length;
-    const featured = jobsData.filter(j => j.featured).length;
-    const clicks = jobsData.reduce((sum, job) => sum + (job.clicks || 0), 0);
-    const internships = jobsData.filter(j => j.job_type === 'internship').length;
-
-    setStats({ total, active, featured, clicks, internships });
-  };
+  }, [calculateStats]);
 
   useEffect(() => {
     fetchJobs();
-  }, []);
+  }, [fetchJobs]);
 
   const handleFileChange = (e) => {
     const file = e.target.files[0];
@@ -131,24 +155,12 @@ const JobManager = () => {
     }));
   };
 
-  const handleSelectChange = (name, value) => {
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     // Validate required fields
     if (!formData.title.trim() || !formData.company_name.trim() || !formData.application_url.trim()) {
       alert('Please fill in all required fields: Title, Company Name, and Application URL');
-      return;
-    }
-
-    if (!formData.expires_at) {
-      alert('Please select an expiration date');
       return;
     }
 
@@ -205,7 +217,7 @@ const JobManager = () => {
       requirements: job.requirements || '',
       salary_range: job.salary_range || '',
       application_url: job.application_url,
-      expires_at: job.expires_at ? job.expires_at.split('T')[0] : '',
+      expires_at: job.expires_at ? String(job.expires_at).split(/[T ]/)[0] : '',
       featured: job.featured,
       is_active: job.is_active
     });
@@ -278,7 +290,15 @@ const JobManager = () => {
   };
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    if (!dateString) return 'Not specified';
+
+    const date = new Date(dateString);
+
+    if (Number.isNaN(date.getTime()) || date.getTime() <= 0) {
+      return 'Not specified';
+    }
+
+    return date.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric'
@@ -501,7 +521,7 @@ const JobManager = () => {
                 {/* Expiration Date */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Expiration Date *
+                    Application Deadline (Optional)
                   </label>
                   <div className="flex items-center">
                     <Calendar className="text-gray-400 mr-2 w-4 h-4" />
@@ -512,7 +532,6 @@ const JobManager = () => {
                       onChange={handleInputChange}
                       min={new Date().toISOString().split('T')[0]}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                      required
                     />
                   </div>
                 </div>
@@ -749,12 +768,12 @@ const JobManager = () => {
                         <button
                           onClick={() => toggleJobStatus(job.id, job.is_active)}
                           className={`px-3 py-1 rounded-full text-xs font-medium ${
-                            job.is_active && new Date(job.expires_at) >= new Date()
+                            isJobCurrentlyActive(job)
                               ? 'bg-green-100 text-green-800'
                               : 'bg-red-100 text-red-800'
                           }`}
                         >
-                          {job.is_active && new Date(job.expires_at) >= new Date() ? 'Active' : 'Inactive'}
+                          {isJobCurrentlyActive(job) ? 'Active' : 'Inactive'}
                         </button>
                       )}
                     </td>

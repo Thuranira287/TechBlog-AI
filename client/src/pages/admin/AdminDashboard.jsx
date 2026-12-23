@@ -120,7 +120,7 @@ const AdminDashboard = () => {
     }
   }, []);
 
-    const fetchPendingReviewQueues = useCallback(async () => {
+  const fetchPendingReviewQueues = useCallback(async () => {
     try {
       setReviewQueuesLoading(true);
       setReviewError(null);
@@ -130,37 +130,60 @@ const AdminDashboard = () => {
         blogAPI.getPendingDiscoveredJobs(1, 20),
       ]);
 
+      let hasErrors = false;
+
+      // ARTICLE REVIEW QUEUE
       if (articlesResult.status === 'fulfilled') {
         const data = articlesResult.value.data || {};
-        const articles = data.posts || [];
+        const articles = Array.isArray(data.posts) ? data.posts : [];
+
+        setPendingArticles(articles);
+
         setPendingArticleCount(
           Number(data.pagination?.totalPosts ?? articles.length)
         );
       } else {
+        hasErrors = true;
+
         if (import.meta.env.DEV) {
-          console.error('Failed to load pending AI articles:', articlesResult.reason);
+          console.error(
+            'Failed to load pending AI articles:',
+            articlesResult.reason
+          );
         }
-        setReviewError('Some review queues could not be loaded.');
       }
 
-      if (jobsResult.status === 'fulfilled') {
-        const data = jobsResult.value.data || {};
-        const jobs = data.jobs || [];
+      // JOB REVIEW QUEUE
+    if (jobsResult.status === 'fulfilled') {
+      const data = jobsResult.value.data || {};
+      const jobs = Array.isArray(data.jobs) ? data.jobs : [];
 
-        setPendingJobs(jobs);
-        setPendingJobCount(
-          Number(data.pagination?.total ?? jobs.length)
-        );
-      } else {
+      setPendingJobs(jobs);
+
+      setPendingJobCount(
+        Number(data.pagination?.total ?? jobs.length)
+      );
+    } else {
+        hasErrors = true;
+
         if (import.meta.env.DEV) {
-          console.error('Failed to load pending discovered jobs:', jobsResult.reason);
+          console.error(
+            'Failed to load pending discovered jobs:',
+            jobsResult.reason
+          );
         }
-        setReviewError('Some review queues could not be loaded.');
+      }
+
+      if (hasErrors) {
+        setReviewError(
+          'Some review queues could not be loaded. Previously loaded data has been retained.'
+        );
       }
     } catch (error) {
       if (import.meta.env.DEV) {
         console.error('Error loading review queues:', error);
       }
+
       setReviewError('Failed to load moderation queues.');
     } finally {
       setReviewQueuesLoading(false);
@@ -254,7 +277,8 @@ const AdminDashboard = () => {
     fetchRecentComments();
   };
 
-    const handleReviewArticle = async (articleId, action) => {
+
+  const handleReviewArticle = async (articleId, action) => {
     const actionLabel = action === 'approve' ? 'approve' : 'reject';
 
     if (!window.confirm(`Are you sure you want to ${actionLabel} this AI-generated article?`)) {
@@ -270,10 +294,7 @@ const AdminDashboard = () => {
         await blogAPI.rejectAIArticle(articleId);
       }
 
-      setPendingArticles(prev =>
-        prev.filter(article => article.id !== articleId)
-      );
-      setPendingArticleCount(prev => Math.max(0, prev - 1));
+      await fetchPendingReviewQueues();
 
       if (action === 'approve') {
         setStats(prev => ({
@@ -285,11 +306,17 @@ const AdminDashboard = () => {
       if (import.meta.env.DEV) {
         console.error(`Failed to ${actionLabel} AI article:`, error);
       }
-      alert(`Failed to ${actionLabel} article: ${error.response?.data?.error || error.message}`);
+
+      alert(
+        `Failed to ${actionLabel} article: ${
+          error.response?.data?.error || error.message
+        }`
+      );
     } finally {
       setReviewAction(null);
     }
   };
+
 
   const handleReviewJob = async (jobId, action) => {
     const actionLabel = action === 'approve' ? 'approve' : 'reject';
@@ -307,15 +334,17 @@ const AdminDashboard = () => {
         await blogAPI.rejectDiscoveredJob(jobId);
       }
 
-      setPendingJobs(prev =>
-        prev.filter(job => job.id !== jobId)
-      );
-      setPendingJobCount(prev => Math.max(0, prev - 1));
+      await fetchPendingReviewQueues();
     } catch (error) {
       if (import.meta.env.DEV) {
         console.error(`Failed to ${actionLabel} discovered job:`, error);
       }
-      alert(`Failed to ${actionLabel} job: ${error.response?.data?.error || error.message}`);
+
+      alert(
+        `Failed to ${actionLabel} job: ${
+          error.response?.data?.error || error.message
+        }`
+      );
     } finally {
       setReviewAction(null);
     }

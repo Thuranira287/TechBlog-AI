@@ -71,6 +71,39 @@ export function computeJobFingerprint({ company, title, location, applicationUrl
   return crypto.createHash('sha256').update(normalized).digest('hex');
 }
 
+export function computeApplicationUrlFingerprint(applicationUrl) {
+  if (
+    !applicationUrl ||
+    typeof applicationUrl !== 'string'
+  ) {
+    throw new TypeError('A valid application URL is required');
+  }
+
+  let parsed;
+
+  try {
+    parsed = new URL(applicationUrl.trim());
+  } catch {
+    throw new TypeError('Application URL is invalid');
+  }
+
+  if (
+    parsed.protocol !== 'http:' &&
+    parsed.protocol !== 'https:'
+  ) {
+    throw new TypeError('Application URL must use HTTP or HTTPS');
+  }
+
+  parsed.hash = '';
+
+  const normalizedUrl = parsed.toString();
+
+  return crypto
+    .createHash('sha256')
+    .update(`application-url|${normalizedUrl}`)
+    .digest('hex');
+}
+
 // URL validation
 const PRIVATE_HOSTNAME_PATTERNS = [
   /^localhost$/i,

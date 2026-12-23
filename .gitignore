@@ -16,5 +16,7 @@ database-backups/
 *.dump
 *.bak
 
+# Local-only automated tests
+server/services/tests/
 
 

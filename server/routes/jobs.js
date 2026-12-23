@@ -63,6 +63,32 @@ router.get('/public', async (req, res) => {
   }
 });
 
+// GET count of active, non-expired public jobs
+router.get('/public/count', async (req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT COUNT(*) AS count
+       FROM job_listings
+       WHERE is_active = TRUE
+         AND (expires_at IS NULL OR expires_at >= CURDATE())`
+    );
+
+    res.json({
+      success: true,
+      count: Number(rows[0]?.count || 0)
+    });
+  } catch (error) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Error fetching public job count:', error);
+    }
+
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch public job count'
+    });
+  }
+});
+
 // GET single job details (public)
 router.get('/public/:id', async (req, res) => {
   try {
@@ -341,7 +367,7 @@ router.put('/:id', authenticate, upload.single('company_logo'), async (req, res)
         requirements !== undefined ? requirements : existingJob.requirements,
         salary_range !== undefined ? salary_range : existingJob.salary_range,
         application_url || existingJob.application_url,
-        expires_at !== undefined ? expires_at : existingJob.expires_at,
+        expires_at !== undefined ? (expires_at === '' || expires_at === null ? null : expires_at) : existingJob.expires_at,
         featured !== undefined ? (featured === true || featured === 'true' ? 1 : 0) : existingJob.featured,
         existingJob.status === 'pending_review'? 0 : (is_active !== undefined? (is_active === true || is_active === 'true' ? 1 : 0): existingJob.is_active ),
         id

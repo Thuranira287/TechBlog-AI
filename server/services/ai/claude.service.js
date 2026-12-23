@@ -1,11 +1,84 @@
-
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-const DEFAULT_TIMEOUT_MS = parseInt(process.env.AI_API_TIMEOUT_MS || '60000', 10);
-const DEFAULT_MAX_RETRIES = parseInt(process.env.AI_API_MAX_RETRIES || '2', 10);
+function getPositiveIntegerEnv(name, fallback, {
+  min = 1,
+  max = 300000,
+} = {}) {
+  const raw = process.env[name];
 
+  if (raw === undefined || raw.trim() === '') {
+    return fallback;
+  }
+
+  const value = Number(raw);
+
+  if (
+    !Number.isSafeInteger(value) ||
+    value < min ||
+    value > max
+  ) {
+    console.warn(
+      `[AI] Invalid ${name}; using default value ${fallback}.`
+    );
+
+    return fallback;
+  }
+
+  return value;
+}
+
+const DEFAULT_TIMEOUT_MS = getPositiveIntegerEnv(
+  'AI_API_TIMEOUT_MS',
+  60000,
+  { min: 1000, max: 300000 }
+);
+
+const DEFAULT_MAX_RETRIES = getPositiveIntegerEnv(
+  'AI_API_MAX_RETRIES',
+  2,
+  { min: 0, max: 5 }
+);
+
+const DEFAULT_MIN_REQUEST_INTERVAL_MS = getPositiveIntegerEnv(
+  'AI_MIN_REQUEST_INTERVAL_MS',
+  7000,
+  { min: 0, max: 120000 }
+);
+
+const DEFAULT_MAX_RETRY_WAIT_MS = getPositiveIntegerEnv(
+  'AI_MAX_RETRY_WAIT_MS',
+  60000,
+  { min: 1000, max: 300000 }
+);
+
+let requestQueue = Promise.resolve();
+let nextRequestAt = 0;
+
+async function waitForRequestSlot() {
+  let release;
+
+  const previous = requestQueue;
+
+  requestQueue = new Promise((resolve) => {
+    release = resolve;
+  });
+
+  await previous;
+
+  try {
+    const waitMs = Math.max(0, nextRequestAt - Date.now());
+
+    if (waitMs > 0) {
+      await sleep(waitMs);
+    }
+
+    nextRequestAt = Date.now() + DEFAULT_MIN_REQUEST_INTERVAL_MS;
+  } finally {
+    release();
+  }
+}
 class ClaudeServiceError extends Error {
   constructor(message, { retryable = false, cause = null } = {}) {
     super(message);
@@ -32,8 +105,63 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function getBackoffDelayMs(attempt) {
+  return Math.min(
+    DEFAULT_MAX_RETRY_WAIT_MS,
+    1000 * (2 ** attempt)
+  );
+}
+
 function isRetryableStatus(status) {
   return status === 408 || status === 429 || status >= 500;
+}
+
+function getRetryDelayMs(response, responseText, attempt) {
+  const retryAfter = response.headers.get('retry-after');
+
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+
+    if (Number.isFinite(seconds)) {
+      return Math.max(0, seconds * 1000);
+    }
+
+    const retryDate = Date.parse(retryAfter);
+
+    if (!Number.isNaN(retryDate)) {
+      return Math.max(0, retryDate - Date.now());
+    }
+  }
+
+  try {
+    const parsed = JSON.parse(responseText);
+    const details = parsed.error?.details || [];
+
+    for (const detail of details) {
+      if (typeof detail.retryDelay === 'string') {
+        const match = detail.retryDelay.match(/^([\d.]+)s$/);
+
+        if (match) {
+          return Math.ceil(Number(match[1]) * 1000);
+        }
+      }
+    }
+  } catch {
+    // Continue to inspect the textual error.
+  }
+
+  const match = responseText.match(/retry in\s+([\d.]+)\s*s/i);
+
+  if (match) {
+    return Math.ceil(Number(match[1]) * 1000);
+  }
+
+  if (response.status >= 500 || response.status === 408) {
+  return Math.min(
+    DEFAULT_MAX_RETRY_WAIT_MS, 2000 * (2 ** attempt));
+  }
+
+  return null;
 }
 
 async function requestWithRetry({
@@ -47,10 +175,19 @@ async function requestWithRetry({
   let lastError;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    let controller;
+    let timeout;
 
     try {
+      // Queue waiting must not consume the API request timeout.
+      await waitForRequestSlot();
+
+      controller = new AbortController();
+      timeout = setTimeout(
+        () => controller.abort(),
+        timeoutMs
+      );
+
       const response = await fetch(url, {
         method: 'POST',
         signal: controller.signal,
@@ -59,18 +196,21 @@ async function requestWithRetry({
       });
 
       const responseText = await response.text();
+      clearTimeout(timeout);
+      timeout = null;
 
       if (!response.ok) {
         let providerMessage = responseText.slice(0, 500);
 
         try {
           const parsed = JSON.parse(responseText);
+
           providerMessage =
             parsed.error?.message ||
             parsed.message ||
             providerMessage;
         } catch {
-          // Keep the safely truncated response text.
+          // Keep safely truncated response text.
         }
 
         const retryable = isRetryableStatus(response.status);
@@ -88,12 +228,39 @@ async function requestWithRetry({
           );
         }
 
+        const retryDelayMs = getRetryDelayMs(
+          response,
+          responseText,
+          attempt
+        );
+
+        if (response.status === 429 && retryDelayMs === null) {
+          throw new ClaudeServiceError(
+            `${provider} rate limit reached. Retry in a later run.`,
+            { retryable: true }
+          );
+        }
+
+        if (
+          retryDelayMs === null ||
+          retryDelayMs > DEFAULT_MAX_RETRY_WAIT_MS
+        ) {
+          throw new ClaudeServiceError(
+            `${provider} temporarily unavailable. Retry in a later run.`,
+            { retryable: true }
+          );
+        }
+
+        console.warn(
+          `[${provider}] Waiting ${(retryDelayMs / 1000).toFixed(1)}s before retry`
+        );
+
         lastError = new ClaudeServiceError(
           `${provider} API returned HTTP ${response.status}`,
           { retryable: true }
         );
 
-        await sleep(2 ** attempt * 1000);
+        await sleep(retryDelayMs);
         continue;
       }
 
@@ -112,7 +279,7 @@ async function requestWithRetry({
         }
 
         lastError = error;
-        await sleep(2 ** attempt * 1000);
+        await sleep(getBackoffDelayMs(attempt));
         continue;
       }
 
@@ -126,7 +293,7 @@ async function requestWithRetry({
         );
 
         lastError = error;
-        await sleep(2 ** attempt * 1000);
+        await sleep(getBackoffDelayMs(attempt));
         continue;
       }
 
@@ -146,7 +313,9 @@ async function requestWithRetry({
 
       throw error;
     } finally {
-      clearTimeout(timeout);
+      if (timeout) {
+        clearTimeout(timeout);
+      }
     }
   }
 

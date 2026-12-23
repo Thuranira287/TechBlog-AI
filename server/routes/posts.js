@@ -210,8 +210,7 @@ router.get("/category/:categorySlug", async (req, res) => {
 
   } catch (error) {
     res.status(500).json({
-      error: "Internal server error",
-      details: error.message
+      error: "Internal server error"
     });
   }
 });
@@ -286,8 +285,7 @@ router.get('/:slug/meta', async (req, res) => {
 
   } catch (error) {
     res.status(500).json({
-      error: 'Internal server error',
-      details: error.message
+      error: 'Internal server error'
     });
   }
 });
@@ -380,8 +378,7 @@ router.get('/:slug/full', async (req, res) => {
       console.error('[FULL] Full content endpoint error:', error);
     }
     res.status(500).json({
-      error: 'Internal server error',
-      details: error.message
+      error: 'Internal server error'
     });
   }
 });
@@ -528,7 +525,6 @@ router.get("/search", async (req, res) => {
     console.error(" [SEARCH] Error:", error);
     res.status(500).json({
       error: "Internal server error",
-      details: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }
 });
@@ -641,20 +637,20 @@ router.get("/:slug", async (req, res) => {
       featured_image: getFullImageUrl(relatedPost.featured_image),
       tags: typeof relatedPost.tags === 'string' ? JSON.parse(relatedPost.tags) : relatedPost.tags || []
     }));
-    import.meta.env.DEV &&
-    console.log(`Found ${relatedPosts.length} related posts`);
-
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`Found ${relatedPosts.length} related posts`);
+    }
     res.json({
       ...completePost,
       related_posts: relatedPostsWithFullUrls
     });
   } catch (error) {
-    if (import.meta.env.DEV) {
+    if (process.env.NODE_ENV !== 'production') {
       console.error("Error fetching post:", error);
     }
+
     res.status(500).json({
-      error: "Internal server error",
-      details: error.message
+      error: "Internal server error"
     });
   }
 });

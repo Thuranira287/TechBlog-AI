@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
+import ErrorBoundary from './components/ErrorBoundary';
 
 // Layout
 import Layout from "./components/Layout";
@@ -334,20 +335,22 @@ function AppContent() {
 function App() {
   return (
     <HelmetProvider>
-      <BlogProvider>
-        <AuthProvider>
-          <Router
-            future={{
-              v7_startTransition: true,
-              v7_relativeSplatPath: true,
-            }}
-          >
-            <Layout>
-              <AppContent />
-            </Layout>
-          </Router>
-        </AuthProvider>
-      </BlogProvider>
+      <ErrorBoundary>
+        <BlogProvider>
+          <AuthProvider>
+            <Router
+              future={{
+                v7_startTransition: true,
+                v7_relativeSplatPath: true,
+              }}
+            >
+              <Layout>
+                <AppContent />
+              </Layout>
+            </Router>
+          </AuthProvider>
+        </BlogProvider>
+      </ErrorBoundary>
     </HelmetProvider>
   );
 }

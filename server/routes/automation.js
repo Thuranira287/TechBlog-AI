@@ -27,6 +27,36 @@ router.post('/jobs/run', triggerLimiter, async (req, res) => {
   res.json(result);
 });
 
+router.post('/jobs/sources/:id/run', triggerLimiter, async (req, res) => {
+    const sourceId = Number(req.params.id);
+
+    if (!Number.isSafeInteger(sourceId) || sourceId <= 0) {
+      return res.status(400).json({
+        error: 'Invalid job source ID',
+      });
+    }
+
+    try {
+      const result = await tickJobDiscovery(pool, {
+        sourceId,
+        includeDisabled: true,
+        triggeredBy: 'admin_manual_source',
+      });
+
+      return res.json(result);
+    } catch (error) {
+      console.error(
+        '[Automation] Source-specific job discovery failed:',
+        error
+      );
+
+      return res.status(500).json({
+        error: 'Failed to run discovery for this source',
+      });
+    }
+  }
+);
+
 router.post('/jobs/expire', triggerLimiter, async (req, res) => {
   const result = await tickJobExpiration(pool);
   res.json(result);
@@ -220,7 +250,6 @@ router.get('/articles/pending', async (req, res) => {
 });
 
 // Article approve/reject
-
 router.post('/articles/:id/approve', async (req, res) => {
   try {
     const id = Number(req.params.id);
@@ -349,7 +378,6 @@ router.post('/articles/:id/reject', async (req, res) => {
 });
 
 // Featured image regeneration
-
 router.post('/articles/:id/regenerate-image', triggerLimiter, async (req, res) => {
   try {
     const { id } = req.params;

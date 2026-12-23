@@ -1,20 +1,26 @@
-import mysql from 'mysql2/promise';
-import dotenv from 'dotenv';
-dotenv.config();
+import { test } from 'node:test';
 
-const test = async () => {
-  try {
-    const conn = await mysql.createConnection({
-      host: process.env.DB_HOST,
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      port: process.env.DB_PORT || 3307
-    });
-    console.log('MySQL connection successful');
-    await conn.end();
-  } catch (err) {
-    console.error('Connection failed:', err.message);
+const integrationTestEnabled =
+  process.env.RUN_DB_INTEGRATION_TEST === 'true';
+
+test(
+  'database connection uses the application secure configuration',
+  {
+    skip: !integrationTestEnabled
+      ? 'Set RUN_DB_INTEGRATION_TEST=true to run the database integration test'
+      : false,
+  },
+  async () => {
+    const { pool, connectDB } = await import('./db.js');
+
+    try {
+      const connected = await connectDB();
+
+      if (connected !== true) {
+        throw new Error('Database connection was not confirmed.');
+      }
+    } finally {
+      await pool.end();
+    }
   }
-};
-
-test();
+);

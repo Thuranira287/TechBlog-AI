@@ -1,10 +1,8 @@
-
 import mysql from 'mysql2/promise';
 import dotenv from 'dotenv';
 
 dotenv.config();
 
-// Validate required database settings before creating the pool.
 const requiredVariables = [
   'DB_HOST',
   'DB_USER',
@@ -17,16 +15,17 @@ const missingVariables = requiredVariables.filter(
 );
 
 if (missingVariables.length > 0) {
-  throw new Error(
+  console.error(
     `Missing required database environment variables: ${missingVariables.join(', ')}`
   );
+  throw new Error('Database configuration error.');
 }
 
 const host = process.env.DB_HOST.trim();
 const port = Number(process.env.DB_PORT || 3306);
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  throw new Error('Invalid DB_PORT configuration.');
+  throw new Error('Invalid Configuration.');
 }
 
 const isLocalDatabase = [
@@ -35,24 +34,21 @@ const isLocalDatabase = [
   '::1'
 ].includes(host.toLowerCase());
 
-// TiDB and other remote databases must use verified TLS.
 let ssl;
 
 if (!isLocalDatabase) {
   const encodedCA = process.env.DB_SSL_CA_BASE64;
 
   if (!encodedCA) {
-    throw new Error(
-      'DB_SSL_CA_BASE64 is required for remote database connections.'
-    );
+    console.error('Missing required SSL environment variable');
+    throw new Error('Database configuration error.');
   }
 
   const caCertificate = Buffer.from(encodedCA, 'base64').toString('utf8');
 
   if (!caCertificate.includes('-----BEGIN CERTIFICATE-----')) {
-    throw new Error(
-      'DB_SSL_CA_BASE64 does not contain a valid PEM certificate.'
-    );
+    console.error('Invalid SSL certificate format.');
+    throw new Error('Database configuration error.');
   }
 
   ssl = {
@@ -75,8 +71,6 @@ const dbConfig = {
 
 export const pool = mysql.createPool(dbConfig);
 
-// Verify database connectivity before starting the HTTP server.
-// No automatic database creation, schema migration or seed insertion.
 export const connectDB = async () => {
   let connection;
 
@@ -85,15 +79,32 @@ export const connectDB = async () => {
 
     await connection.query('SELECT 1');
 
-    console.log(
-      `[Database] Connected successfully to ${process.env.DB_NAME}`
-    );
+  if (!isLocalDatabase) {
+    const encodedCA = process.env.DB_SSL_CA_BASE64;
+
+    if (!encodedCA) {
+      console.error('Missing required SSL configuration.');
+      throw new Error('Database configuration error.');
+    }
+
+    const caCertificate = Buffer.from(encodedCA, 'base64').toString('utf8');
+
+    if (!caCertificate.includes('-----BEGIN CERTIFICATE-----')) {
+      console.error('Invalid SSL certificate format.');
+      throw new Error('Database configuration error.');
+    }
+
+    ssl = {
+      ca: caCertificate,
+      rejectUnauthorized: true
+    };
+  }
 
     return true;
   } catch (error) {
-    console.error('[Database] Connection failed:', error.message);
-    throw error;
-  } finally {
+    console.error('Connection failed:', error.message);
+    throw new Error('Database connection error.');
+  }finally {
     if (connection) {
       connection.release();
     }
