@@ -82,6 +82,6 @@ FROM (
 WHERE NOT EXISTS (
   SELECT 1
   FROM job_sources AS existing
-  WHERE existing.name = seed.name
-     OR existing.base_url = seed.base_url
+  WHERE BINARY existing.name = BINARY seed.name
+     OR BINARY existing.base_url = BINARY seed.base_url
 );
